@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { clampFrameDeltaSeconds, frameRateIndependentLerp } from '../engines/wave9Smoothness';
 
 export const CustomCursor: React.FC = () => {
   const dotRef = useRef<HTMLDivElement | null>(null);
@@ -9,13 +10,16 @@ export const CustomCursor: React.FC = () => {
     const isFinePointer =
       window.matchMedia &&
       window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    const prefersReduced =
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!isFinePointer || prefersReduced) return;
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    if (!isFinePointer || motionQuery?.matches) return;
 
     const pos = { x: -100, y: -100, tx: -100, ty: -100 };
     let rafId = 0;
+    let isLoopActive = false;
+    let lastMs = performance.now();
 
     const onMouseMove = (e: MouseEvent) => {
       pos.tx = e.clientX;
@@ -35,25 +39,58 @@ export const CustomCursor: React.FC = () => {
       setLabel('');
     };
 
-    const tick = () => {
-      pos.x += (pos.tx - pos.x) * 0.2;
-      pos.y += (pos.ty - pos.y) * 0.2;
+    const tick = (nowMs: number) => {
+      if (document.hidden) {
+        isLoopActive = false;
+        rafId = 0;
+        return;
+      }
+      const dt = clampFrameDeltaSeconds(nowMs, lastMs, 0.05);
+      lastMs = nowMs;
+      const alpha = frameRateIndependentLerp(13.5, dt);
+      pos.x += (pos.tx - pos.x) * alpha;
+      pos.y += (pos.ty - pos.y) * alpha;
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) translate(-50%, -50%)`;
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const startLoop = () => {
+      if (isLoopActive || document.hidden) return;
+      isLoopActive = true;
+      lastMs = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      isLoopActive = false;
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('mouseleave', onMouseLeave);
-    rafId = window.requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
 
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('mouseleave', onMouseLeave);
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLoop();
     };
   }, [visible]);
 

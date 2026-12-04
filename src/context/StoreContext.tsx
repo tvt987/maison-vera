@@ -19,6 +19,7 @@ import {
   upsertCartItem,
 } from '../engines/cartEngine';
 import { toggleCompareList } from '../engines/compareEngine';
+import { isEditableKeyboardTarget } from '../engines/wave9Smoothness';
 import { resolveActiveMonogram } from '../engines/monogramEngine';
 import { computeGlareOpticsTelemetry } from '../engines/glareOpticsEngine';
 import { computeOpticalLensTelemetry, getOpticalLensMode } from '../engines/opticalPhysics';
@@ -146,6 +147,8 @@ interface StoreContextValue {
   setStylistOpen: (open: boolean) => void;
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
   quickViewProductId: string | null;
   openQuickView: (productId: string) => void;
   closeQuickView: () => void;
@@ -250,6 +253,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [stylistOpen, setStylistOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [quickViewProductId, setQuickViewProductId] = useState<string | null>(null);
   const [activeLookbookBundleId, setActiveLookbookBundleId] = useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -817,12 +821,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   useEffect(() => {
+    const STAGE_MODE_KEYS = ['tryon', 'cad', 'ar', 'campaign'] as const;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
-      } else if (e.key === 'Escape') {
+        return;
+      }
+      if (e.key === 'Escape') {
         setSearchOpen(false);
+        setShortcutsOpen(false);
         setQuickViewProductId(null);
         setActiveLookbookBundleId(null);
         setBagOpen(false);
@@ -830,6 +838,43 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setStylistOpen(false);
         setVipLookbookOpen(false);
         setCompareModalOpen(false);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isEditableKeyboardTarget(e.target)) return;
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.key >= '1' && e.key <= '4') {
+        const mode = STAGE_MODE_KEYS[Number(e.key) - 1];
+        if (mode) {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('maisonvera:stage-mode', { detail: mode }));
+        }
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'l') {
+        e.preventDefault();
+        setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
+        return;
+      }
+      if (lower === 'r') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('maisonvera:reset-view'));
+        return;
+      }
+      if (e.code === 'Space' || e.key === ' ') {
+        const targetTag = (e.target as HTMLElement | null)?.tagName?.toUpperCase();
+        if (targetTag !== 'BUTTON' && targetTag !== 'A') {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('maisonvera:toggle-play'));
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -911,6 +956,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setStylistOpen,
     searchOpen,
     setSearchOpen,
+    shortcutsOpen,
+    setShortcutsOpen,
     quickViewProductId,
     openQuickView,
     closeQuickView,

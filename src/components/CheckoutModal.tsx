@@ -592,6 +592,7 @@ export const CheckoutModal: React.FC = () => {
                       src={vietQrUrl}
                       alt={`MBBank VietQR ${MBBANK_VIETQR_CONFIG.accountNo} — ${MBBANK_VIETQR_CONFIG.accountName}`}
                       data-testid="mbbank-vietqr-img"
+                      decoding="async"
                       className="h-auto w-full max-w-[230px] object-contain"
                     />
                     <span className="mt-2 font-mono-tech text-[9.5px] uppercase tracking-[0.16em] text-[#111111]/70">

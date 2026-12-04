@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Award,
   Heart,
+  Keyboard,
   Menu,
   Moon,
   Search,
@@ -34,6 +35,8 @@ export const Navbar: React.FC = () => {
     setVipLookbookOpen,
     setStylistOpen,
     setSearchOpen,
+    shortcutsOpen,
+    setShortcutsOpen,
   } = useStore();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -184,6 +187,24 @@ export const Navbar: React.FC = () => {
             title="Switch currency USD / VND"
           >
             {currency === 'USD' ? 'USD $' : 'VND ₫'}
+          </button>
+
+          {/* Studio Keyboard Shortcuts Legend Trigger (?) */}
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(!shortcutsOpen)}
+            data-testid="shortcuts-toggle"
+            className={`hidden h-9 items-center gap-1 border px-2 font-mono-tech text-[10.5px] transition-colors sm:inline-flex ${
+              shortcutsOpen
+                ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]'
+                : 'border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]'
+            }`}
+            aria-label={locale === 'en' ? 'Toggle keyboard shortcuts' : 'Bật/tắt bảng phím tắt'}
+            aria-expanded={shortcutsOpen}
+            title={locale === 'en' ? 'Studio Shortcuts (?)' : 'Phím Tắt Studio (?)'}
+          >
+            <Keyboard size={13} strokeWidth={1.5} />
+            <kbd className="text-[9.5px]">?</kbd>
           </button>
 
           {/* Language Switcher (EN <-> VI) */}

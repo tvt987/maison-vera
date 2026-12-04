@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownRight,
   BookmarkPlus,
@@ -46,8 +46,10 @@ import type {
   StudioLightingMood,
 } from '../types/commerce';
 import type { Eyewear3DCanvasHandle, WebcamArNudge } from './Eyewear3DCanvas';
-import { MonogramStudio } from './MonogramStudio';
 
+const MonogramStudio = lazy(() =>
+  import('./MonogramStudio').then((m) => ({ default: m.MonogramStudio }))
+);
 const Eyewear3DCanvas = lazy(() =>
   import('./Eyewear3DCanvas').then((m) => ({ default: m.Eyewear3DCanvas }))
 );
@@ -90,6 +92,27 @@ export const HeroShowcase: React.FC = () => {
   });
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [resetSignal, setResetSignal] = useState(0);
+
+  // Wire VIP Studio keyboard shortcuts (1-4 stage modes, R reset camera/pose)
+  useEffect(() => {
+    const onStageMode = (e: Event) => {
+      const mode = (e as CustomEvent<HeroStageMode>).detail;
+      if (mode === 'tryon' || mode === 'cad' || mode === 'ar' || mode === 'campaign') {
+        setStageMode(mode);
+      }
+    };
+    const onResetView = () => {
+      setHeroConfig((prev) => ({ ...prev, cameraPreset: 'runway' }));
+      setResetSignal((n) => n + 1);
+      canvasHandleRef.current?.setTryOnPose(-14, 4);
+    };
+    window.addEventListener('maisonvera:stage-mode', onStageMode);
+    window.addEventListener('maisonvera:reset-view', onResetView);
+    return () => {
+      window.removeEventListener('maisonvera:stage-mode', onStageMode);
+      window.removeEventListener('maisonvera:reset-view', onResetView);
+    };
+  }, [setHeroConfig]);
 
   const copy = t(locale);
   const heroProduct = PRODUCT_BY_ID['mv-eye-01'];
@@ -379,12 +402,14 @@ export const HeroShowcase: React.FC = () => {
             </div>
 
             {/* Live Bespoke Monogram & Foil-Stamping Studio */}
-            <MonogramStudio
-              config={heroMonogram}
-              onChange={setHeroMonogram}
-              locale={locale}
-              testIdPrefix="hero-monogram"
-            />
+            <Suspense fallback={<div className="h-[108px] border border-[var(--hairline)] bg-[var(--surface)]" />}>
+              <MonogramStudio
+                config={heroMonogram}
+                onChange={setHeroMonogram}
+                locale={locale}
+                testIdPrefix="hero-monogram"
+              />
+            </Suspense>
 
             {/* Pricing + Primary 1-Click Add Hero CTA + VIP Lookbook & Stylist Actions */}
             <div className="space-y-2 pt-0.5">

@@ -39,6 +39,9 @@ export default defineConfig({
               return 'icons';
             }
           }
+          if (id.includes('/src/components/HeroShowcase') || id.includes('\\src\\components\\HeroShowcase')) {
+            return 'hero-studio';
+          }
           if (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) {
             return 'engines';
           }

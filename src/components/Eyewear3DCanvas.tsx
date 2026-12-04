@@ -4,6 +4,11 @@ import { CameraOff, RotateCcw, Sparkles } from 'lucide-react';
 import { HERO_FRAME_FINISHES } from '../data/catalog';
 import { FOIL_BY_ID } from '../engines/monogramEngine';
 import {
+  clampFrameDeltaSeconds,
+  createFrameTelemetryMeter,
+  frameRateIndependentLerp,
+} from '../engines/wave9Smoothness';
+import {
   clampHeadPose,
   computePolarizedGlareShield,
   createHeadPoseFilter,
@@ -485,6 +490,8 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
     const mountRef = useRef<HTMLDivElement | null>(null);
     const stageWrapperRef = useRef<HTMLDivElement | null>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
+    const fpsPillRef = useRef<HTMLSpanElement | null>(null);
+    const syncLoopRef = useRef<(() => void) | null>(null);
     const pausedRef = useRef<boolean>(paused);
     const stageModeRef = useRef<Exclude<HeroStageMode, 'campaign'>>(stageMode);
     const arNudgeRef = useRef<WebcamArNudge>(arNudge);
@@ -499,6 +506,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
 
     useEffect(() => {
       pausedRef.current = paused;
+      syncLoopRef.current?.();
     }, [paused]);
 
     useEffect(() => {
@@ -1257,35 +1265,97 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
 
       let rafId = 0;
       let isVisible = true;
-      const clock = new THREE.Clock();
+      let isLoopActive = false;
+      let lastFrameMs = performance.now();
+      let elapsedSec = 0;
+      const motionQuery =
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(prefers-reduced-motion: reduce)')
+          : null;
+      let reducedMotion = motionQuery ? motionQuery.matches : false;
+      const fpsMeter = createFrameTelemetryMeter(500);
+
+      const stopLoop = (statusLabel = 'IDLE · 0 GPU') => {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        isLoopActive = false;
+        if (fpsPillRef.current) fpsPillRef.current.textContent = statusLabel;
+      };
+
+      const startLoop = () => {
+        if (isLoopActive || !isVisible || document.hidden || pausedRef.current) return;
+        isLoopActive = true;
+        lastFrameMs = performance.now();
+        fpsMeter.reset(lastFrameMs);
+        rafId = window.requestAnimationFrame(animate);
+      };
+
+      const syncLoop = () => {
+        if (isVisible && !document.hidden && !pausedRef.current) {
+          startLoop();
+        } else {
+          stopLoop(pausedRef.current ? 'PAUSED' : 'IDLE · 0 GPU');
+        }
+      };
+      syncLoopRef.current = syncLoop;
 
       const observer = new IntersectionObserver(
         (entries) => {
           isVisible = entries[0]?.isIntersecting ?? true;
+          syncLoop();
         },
         { threshold: 0.05 }
       );
       observer.observe(container);
 
-      const animate = () => {
-        rafId = window.requestAnimationFrame(animate);
-        if (!isVisible || pausedRef.current) return;
+      const onVisibilityChange = () => {
+        syncLoop();
+      };
+      const onReducedMotionChange = (e: MediaQueryListEvent) => {
+        reducedMotion = e.matches;
+      };
+      const onTogglePlay = () => {
+        targetRef.current.autoOrbit = !targetRef.current.autoOrbit;
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      motionQuery?.addEventListener('change', onReducedMotionChange);
+      window.addEventListener('maisonvera:toggle-play', onTogglePlay);
 
-        const t = clock.getElapsedTime();
+      const animate = (nowMs: number) => {
+        if (!isVisible || document.hidden || pausedRef.current) {
+          stopLoop(pausedRef.current ? 'PAUSED' : 'IDLE · 0 GPU');
+          return;
+        }
+
+        const dt = clampFrameDeltaSeconds(nowMs, lastFrameMs, 0.05);
+        lastFrameMs = nowMs;
+        elapsedSec += dt;
+        const sample = fpsMeter.recordFrame(nowMs);
+        if (sample && fpsPillRef.current) {
+          fpsPillRef.current.textContent = `${sample.fps} FPS · ${sample.frameTimeMs.toFixed(1)}ms`;
+        }
+
+        const t = elapsedSec;
         const state = targetRef.current;
         const mode = stageModeRef.current;
         const fitT = fitTransformRef.current;
+        const camAlpha = frameRateIndependentLerp(5.6, dt);
+        const orbitAlpha = frameRateIndependentLerp(4.7, dt);
+        const explodeAlpha = frameRateIndependentLerp(5.0, dt);
 
-        camera.position.lerp(state.camPos, 0.09);
-        state.currentLookAt.lerp(state.lookAt, 0.09);
+        camera.position.lerp(state.camPos, camAlpha);
+        state.currentLookAt.lerp(state.lookAt, camAlpha);
         camera.lookAt(state.currentLookAt);
 
         if (mode === 'tryon') {
           plinthGroup.visible = false;
           bustGroup.visible = true;
 
-          // Subtle studio gallery micro-poise when idle, instant drag responsiveness via 6-DOF filter
-          const idleSwayDeg = state.dragging ? 0 : Math.sin(t * 0.65) * 1.6;
+          // Subtle studio gallery micro-poise when idle (calmed under prefers-reduced-motion)
+          const idleSwayDeg =
+            state.dragging || reducedMotion || !state.autoOrbit ? 0 : Math.sin(t * 0.65) * 1.6;
           state.poseFilter = stepHeadPoseFilter(state.poseFilter, {
             yawDeg: state.tryOnYawTargetDeg + idleSwayDeg,
             pitchDeg: state.tryOnPitchTargetDeg,
@@ -1300,7 +1370,8 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
           tryOnRoot.rotation.y = (smoothed.yawDeg * Math.PI) / 180;
           tryOnRoot.rotation.x = (smoothed.pitchDeg * Math.PI) / 180;
           tryOnRoot.rotation.z = 0;
-          tryOnRoot.position.set(0, 0.28 + Math.sin(t * 1.1) * 0.025, 0);
+          const breathY = reducedMotion || !state.autoOrbit ? 0 : Math.sin(t * 1.1) * 0.025;
+          tryOnRoot.position.set(0, 0.28 + breathY, 0);
           tryOnRoot.scale.set(1, 1, 1);
 
           // Seat configured 3D glasses anatomically on nose bridge & temples with tailored couture proportion
@@ -1380,13 +1451,13 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
           tryOnRoot.rotation.set(0, 0, 0);
           tryOnRoot.scale.set(1, 1, 1);
 
-          if (!state.dragging && state.autoOrbit) {
-            state.rotY += 0.0013;
+          if (!state.dragging && state.autoOrbit && !reducedMotion) {
+            state.rotY += 0.078 * dt;
           }
 
-          state.currentY += (state.rotY - state.currentY) * 0.075;
-          state.currentX += (state.rotX + state.scrollTilt - state.currentX) * 0.075;
-          state.explodedCurrent += (state.explodedTarget - state.explodedCurrent) * 0.08;
+          state.currentY += (state.rotY - state.currentY) * orbitAlpha;
+          state.currentX += (state.rotX + state.scrollTilt - state.currentX) * orbitAlpha;
+          state.explodedCurrent += (state.explodedTarget - state.explodedCurrent) * explodeAlpha;
 
           const ex = state.explodedCurrent;
           explodedParts.leftRim.position.x = -1.15 - ex * 0.42;
@@ -1404,20 +1475,26 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
           eyewearGroup.scale.set(1, 1, 1);
           eyewearGroup.rotation.y = state.currentY;
           eyewearGroup.rotation.x = state.currentX;
-          eyewearGroup.position.set(0, 0.22 + Math.sin(t * 1.3) * 0.065, 0);
+          const hoverY = reducedMotion ? 0 : Math.sin(t * 1.3) * 0.065;
+          eyewearGroup.position.set(0, 0.22 + hoverY, 0);
 
-          const causticScale = 1 + Math.sin(t * 1.3) * 0.045;
+          const causticScale = 1 + (reducedMotion ? 0 : Math.sin(t * 1.3) * 0.045);
           causticPlane.scale.set(causticScale, causticScale, 1);
         }
 
         renderer.render(scene, camera);
+        rafId = window.requestAnimationFrame(animate);
       };
-      animate();
+      startLoop();
 
       return () => {
-        window.cancelAnimationFrame(rafId);
+        stopLoop();
+        syncLoopRef.current = null;
         observer.disconnect();
         resizeObserver.disconnect();
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        motionQuery?.removeEventListener('change', onReducedMotionChange);
+        window.removeEventListener('maisonvera:toggle-play', onTogglePlay);
         dom.removeEventListener('pointerdown', onPointerDown);
         dom.removeEventListener('pointermove', onPointerMove);
         dom.removeEventListener('pointerup', onPointerUp);
@@ -1824,6 +1901,20 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
           className="relative z-[5] h-full w-full select-none"
           aria-label="Interactive 3D Maison Véra Virtual Try-On & Titanium Eyewear Stage"
         />
+
+        {/* Throttled 500ms Live FPS / Frame-Time Telemetry Pill (Zero 60Hz React Re-renders) */}
+        <div
+          data-testid="eyewear-fps-pill"
+          className={`pointer-events-none absolute right-3 z-[18] inline-flex items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] tabular-nums text-[var(--ink)] backdrop-blur-md sm:right-5 ${
+            glareSplitEnabled && (stageMode === 'tryon' || stageMode === 'ar')
+              ? 'top-12 sm:top-14'
+              : 'top-3 sm:top-4'
+          }`}
+          title="Live WebGL telemetry (500ms window, auto-pauses when hidden or off-screen)"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--olive)]" />
+          <span ref={fpsPillRef}>60 FPS · 16.7ms</span>
+        </div>
 
         {/* Live Polarized Riviera Glare Optical Curtain Overlay (Try-On & AR Modes) */}
         {glareSplitEnabled && (stageMode === 'tryon' || stageMode === 'ar') && (
