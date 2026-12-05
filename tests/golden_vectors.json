@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "11.0.0",
+  "project": "maison-vera",
+  "description": "Shared cross-language mathematical parity fixtures enforced identically in TypeScript (Vitest) and .NET 10 (xUnit).",
+  "currencyVectors": [
+    { "amountUsd": 875, "currency": "USD", "expectedAmount": 875 },
+    { "amountUsd": 875, "currency": "EUR", "expectedAmount": 805 },
+    { "amountUsd": 875, "currency": "GBP", "expectedAmount": 691.25 },
+    { "amountUsd": 875, "currency": "VND", "expectedAmount": 22225000 },
+    { "amountUsd": 1080, "currency": "EUR", "expectedAmount": 993.6 },
+    { "amountUsd": 1080, "currency": "GBP", "expectedAmount": 853.2 }
+  ],
+  "anthropometricRxVectors": [
+    {
+      "id": "high-myopia-vertex14-index174",
+      "input": {
+        "frameMaterialId": "japanese-titanium",
+        "lensOpticId": "zeiss-polarized",
+        "engravingStyle": "micro-laser",
+        "monogramText": "T.V.T",
+        "lensWidthMm": 51,
+        "bridgeMm": 20,
+        "templeLengthMm": 145,
+        "pdMm": 63,
+        "vertexDistanceMm": 14,
+        "odSphereD": -6.0,
+        "odCylD": -0.75,
+        "osSphereD": -5.75,
+        "osCylD": -0.5,
+        "refractiveIndexId": "ultra-174"
+      },
+      "expected": {
+        "framePdMm": 71.0,
+        "decentrationPerEyeMm": 4.0,
+        "effectiveSemiDiameterMm": 27.3,
+        "odVertexCompensatedD": -6.66,
+        "osVertexCompensatedD": -6.17,
+        "centerThicknessMm": 1.1,
+        "edgeThicknessMm": 4.1,
+        "pairLensWeightG": 17.5,
+        "prenticePrismDelta": 2.66,
+        "withinAnsiZ80": false,
+        "fits4mmRim": false,
+        "totalUsd": 975,
+        "totalMassGrams": 33.7
+      }
+    },
+    {
+      "id": "default-sabae-vertex12-index167",
+      "input": {
+        "frameMaterialId": "japanese-titanium",
+        "lensOpticId": "zeiss-polarized",
+        "engravingStyle": "micro-laser",
+        "monogramText": "T.V.T",
+        "lensWidthMm": 51,
+        "bridgeMm": 20,
+        "templeLengthMm": 145,
+        "pdMm": 64,
+        "vertexDistanceMm": 12,
+        "odSphereD": -2.5,
+        "odCylD": -0.5,
+        "osSphereD": -2.25,
+        "osCylD": -0.25,
+        "refractiveIndexId": "high-167"
+      },
+      "expected": {
+        "framePdMm": 71.0,
+        "decentrationPerEyeMm": 3.5,
+        "effectiveSemiDiameterMm": 27.08,
+        "odVertexCompensatedD": -3.0,
+        "osVertexCompensatedD": -2.5,
+        "centerThicknessMm": 1.3,
+        "edgeThicknessMm": 2.83,
+        "pairLensWeightG": 12.4,
+        "prenticePrismDelta": 1.05,
+        "withinAnsiZ80": false,
+        "fits4mmRim": true,
+        "totalUsd": 875,
+        "totalMassGrams": 28.6
+      }
+    },
+    {
+      "id": "hyperopia-vertex10-tortoise-index159",
+      "input": {
+        "frameMaterialId": "mazzucchelli-tortoise",
+        "lensOpticId": "blue-cut-ar",
+        "engravingStyle": "gold-18k-inlay",
+        "monogramText": "MILANO 08",
+        "lensWidthMm": 48,
+        "bridgeMm": 21,
+        "templeLengthMm": 142,
+        "pdMm": 65,
+        "vertexDistanceMm": 10,
+        "odSphereD": 3.0,
+        "odCylD": -0.5,
+        "osSphereD": 2.75,
+        "osCylD": -0.5,
+        "refractiveIndexId": "poly-159"
+      },
+      "expected": {
+        "framePdMm": 69.0,
+        "decentrationPerEyeMm": 2.0,
+        "effectiveSemiDiameterMm": 24.9,
+        "odVertexCompensatedD": 2.98,
+        "osVertexCompensatedD": 2.73,
+        "centerThicknessMm": 2.52,
+        "edgeThicknessMm": 1.0,
+        "pairLensWeightG": 8.1,
+        "prenticePrismDelta": 0.6,
+        "withinAnsiZ80": true,
+        "fits4mmRim": true,
+        "totalUsd": 870,
+        "totalMassGrams": 29.3
+      }
+    },
+    {
+      "id": "smoked-horn-champagne-plano",
+      "input": {
+        "frameMaterialId": "smoked-horn",
+        "lensOpticId": "gradient-amber",
+        "engravingStyle": "none",
+        "monogramText": "",
+        "lensWidthMm": 54,
+        "bridgeMm": 19,
+        "templeLengthMm": 148,
+        "pdMm": 66,
+        "vertexDistanceMm": 12,
+        "odSphereD": 0.0,
+        "odCylD": 0.0,
+        "osSphereD": 0.0,
+        "osCylD": 0.0,
+        "refractiveIndexId": "cr39-150"
+      },
+      "expected": {
+        "framePdMm": 73.0,
+        "decentrationPerEyeMm": 3.5,
+        "effectiveSemiDiameterMm": 28.58,
+        "odVertexCompensatedD": 0.0,
+        "osVertexCompensatedD": 0.0,
+        "centerThicknessMm": 2.0,
+        "edgeThicknessMm": 2.0,
+        "pairLensWeightG": 13.6,
+        "prenticePrismDelta": 0.0,
+        "withinAnsiZ80": true,
+        "fits4mmRim": true,
+        "totalUsd": 935,
+        "totalMassGrams": 34.3
+      }
+    }
+  ],
+  "spectralOpticsVectors": [
+    {
+      "id": "polarized-crossed-90",
+      "lensOpticId": "zeiss-polarized",
+      "uvIndex": 6,
+      "analyzerAngleDeg": 90,
+      "glareEnvironmentId": "mediterranean-ocean",
+      "expectedVltPercent": 24.0,
+      "expectedGlareAttenuationPercent": 99.4,
+      "expectedMalusCosSquared": 0.0,
+      "expectedBrewsterAngleDeg": 53.1,
+      "expectedFilterCategory": "CAT 2",
+      "expectedSampleCount": 41
+    },
+    {
+      "id": "polarized-diagonal-45",
+      "lensOpticId": "zeiss-polarized",
+      "uvIndex": 6,
+      "analyzerAngleDeg": 45,
+      "glareEnvironmentId": "mediterranean-ocean",
+      "expectedVltPercent": 24.0,
+      "expectedGlareAttenuationPercent": 70.7,
+      "expectedMalusCosSquared": 0.5,
+      "expectedBrewsterAngleDeg": 53.1,
+      "expectedFilterCategory": "CAT 2",
+      "expectedSampleCount": 41
+    },
+    {
+      "id": "polarized-parallel-0",
+      "lensOpticId": "zeiss-polarized",
+      "uvIndex": 6,
+      "analyzerAngleDeg": 0,
+      "glareEnvironmentId": "mediterranean-ocean",
+      "expectedVltPercent": 24.0,
+      "expectedGlareAttenuationPercent": 42.0,
+      "expectedMalusCosSquared": 1.0,
+      "expectedBrewsterAngleDeg": 53.1,
+      "expectedFilterCategory": "CAT 2",
+      "expectedSampleCount": 41
+    },
+    {
+      "id": "photochromic-indoor-uv0",
+      "lensOpticId": "photochromic-uv",
+      "uvIndex": 0,
+      "analyzerAngleDeg": 90,
+      "glareEnvironmentId": "mediterranean-ocean",
+      "expectedVltPercent": 91.5,
+      "expectedGlareAttenuationPercent": 22.0,
+      "expectedMalusCosSquared": 0.0,
+      "expectedBrewsterAngleDeg": 53.1,
+      "expectedFilterCategory": "CAT 0",
+      "expectedSampleCount": 41
+    },
+    {
+      "id": "photochromic-alpine-uv11",
+      "lensOpticId": "photochromic-uv",
+      "uvIndex": 11,
+      "analyzerAngleDeg": 90,
+      "glareEnvironmentId": "alpine-snow",
+      "expectedVltPercent": 13.5,
+      "expectedGlareAttenuationPercent": 94.5,
+      "expectedMalusCosSquared": 0.0,
+      "expectedBrewsterAngleDeg": 52.6,
+      "expectedFilterCategory": "CAT 3",
+      "expectedSampleCount": 41
+    },
+    {
+      "id": "blue-cut-studio",
+      "lensOpticId": "blue-cut-ar",
+      "uvIndex": 4,
+      "analyzerAngleDeg": 90,
+      "glareEnvironmentId": "mediterranean-ocean",
+      "expectedVltPercent": 89.4,
+      "expectedGlareAttenuationPercent": 39.8,
+      "expectedMalusCosSquared": 0.0,
+      "expectedBrewsterAngleDeg": 53.1,
+      "expectedFilterCategory": "CAT 0",
+      "expectedSampleCount": 41
+    },
+    {
+      "id": "gradient-amber-milano",
+      "lensOpticId": "gradient-amber",
+      "uvIndex": 6,
+      "analyzerAngleDeg": 90,
+      "glareEnvironmentId": "rain-night-highway",
+      "expectedVltPercent": 31.5,
+      "expectedGlareAttenuationPercent": 88.5,
+      "expectedMalusCosSquared": 0.0,
+      "expectedBrewsterAngleDeg": 53.7,
+      "expectedFilterCategory": "CAT 2",
+      "expectedSampleCount": 41
+    }
+  ],
+  "editionSerialLockProtocol": {
+    "preLockedSerial": 7,
+    "openSerial": 19,
+    "expectedCreatedHttpStatus": 201,
+    "expectedReplayHttpStatus": 200,
+    "expectedConflictHttpStatus": 409
+  }
+}

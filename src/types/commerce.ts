@@ -1,5 +1,5 @@
 export type Locale = 'en' | 'vi';
-export type Currency = 'USD' | 'VND';
+export type Currency = 'EUR' | 'USD' | 'VND' | 'GBP';
 export type ThemeMode = 'paper' | 'nocturne';
 
 export type ProductCategory =

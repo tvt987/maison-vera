@@ -10,43 +10,36 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('/three/') || id.includes('\\three\\')) {
+          const n = id.split('\\').join('/');
+          if (n.includes('node_modules')) {
+            if (n.includes('/three/')) {
               return 'three';
             }
             if (
-              id.includes('/react/') ||
-              id.includes('\\react\\') ||
-              id.includes('/react-dom/') ||
-              id.includes('\\react-dom\\') ||
-              id.includes('/scheduler/') ||
-              id.includes('\\scheduler\\')
+              n.includes('/react/') ||
+              n.includes('/react-dom/') ||
+              n.includes('/scheduler/')
             ) {
               return 'react';
             }
-            if (
-              id.includes('/gsap/') ||
-              id.includes('\\gsap\\') ||
-              id.includes('/lenis/') ||
-              id.includes('\\lenis\\')
-            ) {
-              return 'motion';
-            }
-            if (id.includes('/zod/') || id.includes('\\zod\\')) {
-              return 'engines';
-            }
-            if (id.includes('/lucide-react/') || id.includes('\\lucide-react\\')) {
-              return 'icons';
-            }
+            return 'workbench-deep';
           }
-          if (id.includes('/src/components/HeroShowcase') || id.includes('\\src\\components\\HeroShowcase')) {
-            return 'hero-studio';
+          if (
+            n.includes('/src/graphics/') ||
+            n.includes('atelierVitrine3dEngine') ||
+            n.includes('AtelierVitrine3DStage')
+          ) {
+            return 'graphics-aaa';
           }
-          if (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) {
-            return 'engines';
-          }
-          if (id.includes('/src/data/') || id.includes('\\src\\data\\')) {
-            return 'data';
+          if (
+            n.includes('AtelierInspectorRail') ||
+            n.includes('AtelierDeepLabsBand') ||
+            n.includes('AtelierCertificateModal') ||
+            n.includes('AtelierCadBlueprintSvg') ||
+            n.includes('AtelierSpectralSvg') ||
+            n.includes('/src/engines/')
+          ) {
+            return 'workbench-deep';
           }
           return undefined;
         },

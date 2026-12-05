@@ -49,3 +49,24 @@ public sealed record DecentrationGlareHttpRequest(
 public sealed record DecentrationGlareHttpResponse(
     bool Valid,
     DecentrationGlareAnalysis Analysis);
+
+public sealed record ReserveEditionHttpRequest(
+    int SerialNumber,
+    string ClientName,
+    string ClientEmail,
+    string Currency = "EUR",
+    string FrameMaterialId = "japanese-titanium",
+    string LensOpticId = "zeiss-polarized",
+    string EngravingStyle = "micro-laser",
+    string? MonogramText = "T.V.T",
+    string RefractiveIndexId = "high-167",
+    double LensWidthMm = 51.0,
+    double BridgeMm = 20.0,
+    double TempleLengthMm = 145.0,
+    double PdMm = 64.0,
+    double VertexDistanceMm = 12.0,
+    double OdSphereD = -2.5,
+    double OdCylD = -0.5,
+    double OsSphereD = -2.25,
+    double OsCylD = -0.25,
+    string? IdempotencyKey = null);

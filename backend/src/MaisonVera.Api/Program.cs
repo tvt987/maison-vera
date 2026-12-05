@@ -4,6 +4,7 @@ using MaisonVera.Api.Contracts;
 using MaisonVera.Domain.Atelier;
 using MaisonVera.Domain.Fittings;
 using MaisonVera.Domain.Optical;
+using MaisonVera.Infrastructure.Atelier;
 using MaisonVera.Infrastructure.Fittings;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +17,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IFittingReservationStore, InMemoryFittingReservationStore>();
+builder.Services.AddSingleton<IEditionReservationStore, InMemoryEditionReservationStore>();
 
 builder.Services.AddCors(options =>
 {
@@ -228,6 +230,88 @@ apiV1.MapGet("/fittings/boutiques/{boutiqueId}", (string boutiqueId, IFittingRes
         boutique,
         reservedSlots = store.GetReservedSlots(boutique.BoutiqueId)
     });
+});
+
+apiV1.MapGet("/editions", (IEditionReservationStore editionStore) =>
+{
+    return Results.Ok(new
+    {
+        edition = "VIA-MONTENAPOLEONE-AW26",
+        totalSlots = 50,
+        slots = editionStore.ListSlots()
+    });
+});
+
+apiV1.MapPost("/editions/reserve", (
+    HttpContext httpContext,
+    ReserveEditionHttpRequest? body,
+    IEditionReservationStore editionStore) =>
+{
+    if (body is null)
+    {
+        return Results.Problem(
+            title: "Malformed numbered edition reservation payload",
+            detail: "Request body is required.",
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    var headerKey = httpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
+    var idempotencyKey = !string.IsNullOrWhiteSpace(headerKey)
+        ? headerKey
+        : body.IdempotencyKey ?? string.Empty;
+
+    var cfg = new BespokeConfigInput(
+        FrameMaterialId: body.FrameMaterialId,
+        LensOpticId: body.LensOpticId,
+        EngravingStyle: body.EngravingStyle,
+        MonogramText: body.MonogramText ?? string.Empty,
+        LensWidthMm: body.LensWidthMm,
+        BridgeMm: body.BridgeMm,
+        TempleLengthMm: body.TempleLengthMm,
+        PdMm: body.PdMm,
+        VertexDistanceMm: body.VertexDistanceMm,
+        OdSphereD: body.OdSphereD,
+        OdCylD: body.OdCylD,
+        OsSphereD: body.OsSphereD,
+        OsCylD: body.OsCylD,
+        RefractiveIndexId: body.RefractiveIndexId);
+
+    var outcome = editionStore.TryReserve(new ReserveEditionCommand(
+        SerialNumber: body.SerialNumber,
+        ClientName: body.ClientName,
+        ClientEmail: body.ClientEmail,
+        Currency: body.Currency,
+        IdempotencyKey: idempotencyKey,
+        Config: cfg));
+
+    return outcome.Status switch
+    {
+        EditionReserveStatus.Created => Results.Created($"/api/v1/editions/{outcome.Slot!.SerialNumber}", new
+        {
+            status = "CREATED",
+            message = outcome.Message,
+            certificateId = outcome.CertificateId,
+            slot = outcome.Slot
+        }),
+        EditionReserveStatus.IdempotentReplay => Results.Ok(new
+        {
+            status = "IDEMPOTENT_REPLAY",
+            message = outcome.Message,
+            certificateId = outcome.CertificateId,
+            slot = outcome.Slot
+        }),
+        EditionReserveStatus.Conflict => Results.Conflict(new
+        {
+            status = "CONFLICT_409",
+            detail = outcome.Message,
+            slot = outcome.Slot
+        }),
+        _ => Results.BadRequest(new
+        {
+            status = "VALIDATION_ERROR",
+            detail = outcome.Message
+        })
+    };
 });
 
 app.Run();

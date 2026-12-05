@@ -1,314 +1,277 @@
-import React, { lazy, Suspense, useEffect, useRef } from 'react';
-import { Keyboard, X } from 'lucide-react';
-import { AtelierCurtain } from './components/AtelierCurtain';
-import { HeroShowcase } from './components/HeroShowcase';
-import { Navbar } from './components/Navbar';
-import { RunwayTicker } from './components/RunwayTicker';
-import { ToastStack } from './components/ToastStack';
-import { StoreProvider, useStore } from './context/StoreContext';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { AtelierMasthead } from './components/AtelierMasthead';
+import { atelierApiClient } from './engines/apiClient';
+import {
+  buildComparisonSlotFromConfig,
+  createInitialComparisonSlots,
+  DEFAULT_ATELIER_CONFIG,
+  formatSerialCode,
+} from './engines/atelierBespokeEngine';
+import { SUPPORTED_CURRENCIES } from './engines/currency';
+import type {
+  ApiConnectionMode,
+  AtelierCameraMode,
+  AtelierEditionConfig,
+  AtelierLightingPreset,
+  AtelierPartId,
+  BespokeEditionComparisonSlot,
+  EditionReserveResponse,
+  NumberedEditionSlot,
+  WorkbenchTabId,
+} from './types/atelierWorkbench';
+import type { Currency, Locale } from './types/commerce';
 
-const BespokeSizingLab = lazy(() =>
-  import('./components/BespokeSizingLab').then((m) => ({ default: m.BespokeSizingLab }))
+const AtelierVitrine3DStage = lazy(() =>
+  import('./components/AtelierVitrine3DStage').then((m) => ({ default: m.AtelierVitrine3DStage }))
 );
-const OpticalRxLab = lazy(() =>
-  import('./components/OpticalRxLab').then((m) => ({ default: m.OpticalRxLab }))
+const AtelierInspectorRail = lazy(() =>
+  import('./components/AtelierInspectorRail').then((m) => ({ default: m.AtelierInspectorRail }))
 );
-const PolarizedGlareLab = lazy(() =>
-  import('./components/PolarizedGlareLab').then((m) => ({ default: m.PolarizedGlareLab }))
+const AtelierDeepLabsBand = lazy(() =>
+  import('./components/AtelierDeepLabsBand').then((m) => ({ default: m.AtelierDeepLabsBand }))
 );
-const EditorialLookbook = lazy(() =>
-  import('./components/EditorialLookbook').then((m) => ({ default: m.EditorialLookbook }))
-);
-const CatalogSection = lazy(() =>
-  import('./components/CatalogSection').then((m) => ({ default: m.CatalogSection }))
-);
-const CraftsmanshipStrip = lazy(() =>
-  import('./components/CraftsmanshipStrip').then((m) => ({ default: m.CraftsmanshipStrip }))
-);
-const RecentlyViewedStrip = lazy(() =>
-  import('./components/RecentlyViewedStrip').then((m) => ({ default: m.RecentlyViewedStrip }))
-);
-const PrivateVaultBanner = lazy(() =>
-  import('./components/PrivateVaultBanner').then((m) => ({ default: m.PrivateVaultBanner }))
-);
-const AtelierManifesto = lazy(() =>
-  import('./components/AtelierManifesto').then((m) => ({ default: m.AtelierManifesto }))
-);
-const CheckoutModal = lazy(() =>
-  import('./components/CheckoutModal').then((m) => ({ default: m.CheckoutModal }))
-);
-const CompareDockModal = lazy(() =>
-  import('./components/CompareDockModal').then((m) => ({ default: m.CompareDockModal }))
-);
-const VipLookbookDrawer = lazy(() =>
-  import('./components/VipLookbookDrawer').then((m) => ({ default: m.VipLookbookDrawer }))
-);
-const ProductQuickView = lazy(() =>
-  import('./components/ProductQuickView').then((m) => ({ default: m.ProductQuickView }))
-);
-const AtelierStylistDrawer = lazy(() =>
-  import('./components/AtelierStylistDrawer').then((m) => ({ default: m.AtelierStylistDrawer }))
-);
-const BagDrawer = lazy(() =>
-  import('./components/BagDrawer').then((m) => ({ default: m.BagDrawer }))
-);
-const CommandSearchModal = lazy(() =>
-  import('./components/CommandSearchModal').then((m) => ({ default: m.CommandSearchModal }))
-);
-const LookbookDrawer = lazy(() =>
-  import('./components/LookbookDrawer').then((m) => ({ default: m.LookbookDrawer }))
-);
-const WishlistDrawer = lazy(() =>
-  import('./components/WishlistDrawer').then((m) => ({ default: m.WishlistDrawer }))
+const AtelierCertificateModal = lazy(() =>
+  import('./components/AtelierCertificateModal').then((m) => ({
+    default: m.AtelierCertificateModal,
+  }))
 );
 
-const LabSectionFallback: React.FC<{ id: string; label: string }> = ({ id, label }) => (
-  <section
-    id={id}
-    className="cv-auto border-b border-[var(--hairline)] bg-[var(--surface)] py-16 text-center"
-  >
-    <span className="font-mono-tech text-[10px] uppercase tracking-[0.22em] text-[var(--ink-muted)]">
-      {label}
-    </span>
-  </section>
-);
+export const App: React.FC = () => {
+  const [locale, setLocale] = useState<Locale>('en');
+  const [currency, setCurrency] = useState<Currency>('EUR');
+  const [apiMode, setApiMode] = useState<ApiConnectionMode>(() => atelierApiClient.getMode());
 
-const StorefrontShell: React.FC = () => {
-  const {
-    locale,
-    hasActiveOverlay,
-    stylistOpen,
-    vipLookbookOpen,
-    activeLookbookBundleId,
-    quickViewProductId,
-    searchOpen,
-    shortcutsOpen,
-    setShortcutsOpen,
-    wishlistOpen,
-    bagOpen,
-    compareIds,
-    checkoutOpen,
-  } = useStore();
-  const lenisRef = useRef<{ start: () => void; stop: () => void; destroy: () => void } | null>(null);
+  const [config, setConfig] = useState<AtelierEditionConfig>(DEFAULT_ATELIER_CONFIG);
+  const [cameraMode, setCameraMode] = useState<AtelierCameraMode>('hero');
+  const [lightingPreset, setLightingPreset] = useState<AtelierLightingPreset>('milan-daylight');
+  const [explodedAmount, setExplodedAmount] = useState<number>(0);
+  const [selectedPart, setSelectedPart] = useState<AtelierPartId>('frame-front');
+
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+  const [activeTab, setActiveTab] = useState<WorkbenchTabId>('configurator');
+  const [certificateOpen, setCertificateOpen] = useState<boolean>(false);
+
+  const [comparisonSlots, setComparisonSlots] = useState<BespokeEditionComparisonSlot[]>(() =>
+    createInitialComparisonSlots()
+  );
+  const [editionSlots, setEditionSlots] = useState<NumberedEditionSlot[]>([]);
+  const [lastReservation, setLastReservation] = useState<EditionReserveResponse | null>(null);
+  const [clientName, setClientName] = useState<string>('Truong Van Tinh');
+  const [clientEmail, setClientEmail] = useState<string>('tinh@maisonvera.it');
 
   useEffect(() => {
-    const prefersReduced =
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-
-    let disposed = false;
-    let cleanup: (() => void) | null = null;
-
-    void Promise.all([
-      import('gsap'),
-      import('gsap/ScrollTrigger'),
-      import('lenis'),
-    ]).then(([gsapMod, stMod, lenisMod]) => {
-      if (disposed) return;
-      const gsap = gsapMod.default;
-      const ScrollTrigger = stMod.ScrollTrigger;
-      const Lenis = lenisMod.default;
-      gsap.registerPlugin(ScrollTrigger);
-
-      const lenis = new Lenis({
-        duration: 1.05,
-        smoothWheel: true,
-        touchMultiplier: 1.4,
-      });
-      lenisRef.current = lenis;
-
-      lenis.on('scroll', ScrollTrigger.update);
-
-      const tickerFn = (time: number) => {
-        if (document.hidden) return;
-        lenis.raf(time * 1000);
-      };
-      gsap.ticker.add(tickerFn);
-      gsap.ticker.lagSmoothing(0);
-
-      const onVisibilityChange = () => {
-        if (document.hidden) {
-          lenis.stop();
-        } else if (!hasActiveOverlay) {
-          lenis.start();
-        }
-      };
-      document.addEventListener('visibilitychange', onVisibilityChange);
-
-      const ctx = gsap.context(() => {
-        gsap.utils.toArray<HTMLElement>('.reveal-section').forEach((section) => {
-          gsap.fromTo(
-            section,
-            { y: 18 },
-            {
-              y: 0,
-              duration: 0.75,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: section,
-                start: 'top 92%',
-                once: true,
-              },
-            }
-          );
-        });
-
-        gsap.fromTo(
-          '.craft-card',
-          { y: 20 },
-          {
-            y: 0,
-            duration: 0.65,
-            stagger: 0.09,
-            ease: 'power2.out',
-            scrollTrigger: {
-              trigger: '#craft',
-              start: 'top 86%',
-              once: true,
-            },
-          }
-        );
-      });
-
-      cleanup = () => {
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-        ctx.revert();
-        gsap.ticker.remove(tickerFn);
-        lenis.destroy();
-        lenisRef.current = null;
-      };
+    let mounted = true;
+    void atelierApiClient.fetchEditionLedger().then((res) => {
+      if (!mounted) return;
+      setEditionSlots(res.slots);
+      setApiMode(res.apiMode);
     });
-
     return () => {
-      disposed = true;
-      cleanup?.();
+      mounted = false;
     };
   }, []);
 
-  useEffect(() => {
-    if (hasActiveOverlay) {
-      lenisRef.current?.stop();
-      document.body.style.overflow = 'hidden';
+  const handleConfigPatch = useCallback((patch: Partial<AtelierEditionConfig>) => {
+    setConfig((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleCameraModeChange = useCallback((mode: AtelierCameraMode) => {
+    setCameraMode(mode);
+    if (mode === 'exploded') {
+      setExplodedAmount(1);
     } else {
-      lenisRef.current?.start();
-      document.body.style.overflow = '';
+      setExplodedAmount(0);
     }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [hasActiveOverlay]);
+    if (mode === 'evening-spotlight') {
+      setLightingPreset('evening-spotlight');
+    } else if (mode === 'hero') {
+      setLightingPreset((prev) => (prev === 'evening-spotlight' ? 'milan-daylight' : prev));
+    }
+  }, []);
+
+  const handleLightingPresetChange = useCallback((preset: AtelierLightingPreset) => {
+    setLightingPreset(preset);
+    if (preset === 'evening-spotlight') {
+      setCameraMode('evening-spotlight');
+    }
+  }, []);
+
+  const handlePartSelect = useCallback((partId: AtelierPartId) => {
+    setSelectedPart(partId);
+    setInspectorOpen(true);
+    setActiveTab('part-inspector');
+  }, []);
+
+  const handleCycleCurrency = useCallback(() => {
+    setCurrency((prev) => {
+      const idx = SUPPORTED_CURRENCIES.indexOf(prev);
+      return SUPPORTED_CURRENCIES[(idx + 1) % SUPPORTED_CURRENCIES.length];
+    });
+  }, []);
+
+  const handleOpenTab = useCallback((tab: WorkbenchTabId) => {
+    setActiveTab(tab);
+    setInspectorOpen(true);
+  }, []);
+
+  const handleSaveComparisonSlot = useCallback(
+    (slotIndex: number) => {
+      const fresh = buildComparisonSlotFromConfig(config);
+      setComparisonSlots((prev) => prev.map((item, i) => (i === slotIndex ? fresh : item)));
+    },
+    [config]
+  );
+
+  const handleLoadComparisonSlot = useCallback((slot: BespokeEditionComparisonSlot) => {
+    setConfig({ ...slot.config });
+  }, []);
+
+  const handleReserveSerial = useCallback(
+    (serialNumber: number, overrideKey?: string, overrideEmail?: string) => {
+      const idempotencyKey =
+        overrideKey ?? `mv-lock-${serialNumber}-${clientEmail.trim().toLowerCase()}`;
+      const emailToUse = overrideEmail ?? clientEmail;
+      void atelierApiClient
+        .reserveEdition({
+          serialNumber,
+          clientName,
+          clientEmail: emailToUse,
+          currency,
+          idempotencyKey,
+          config: { ...config, selectedSerialNumber: serialNumber },
+        })
+        .then(async (res) => {
+          setLastReservation(res);
+          setApiMode(res.apiMode);
+          const refreshed = await atelierApiClient.fetchEditionLedger();
+          setEditionSlots(refreshed.slots);
+        });
+    },
+    [clientEmail, clientName, config, currency]
+  );
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      <AtelierCurtain />
-      <Navbar />
+    <div id="top" className="min-h-screen w-full overflow-x-clip bg-[#110F0D] text-[#F7F3EB]">
+      {/* Compact <= 56px Milanese Editorial Masthead */}
+      <AtelierMasthead
+        locale={locale}
+        currency={currency}
+        apiMode={apiMode}
+        inspectorOpen={inspectorOpen}
+        activeTab={activeTab}
+        onToggleLocale={() => setLocale((l) => (l === 'en' ? 'vi' : 'en'))}
+        onCycleCurrency={handleCycleCurrency}
+        onOpenTab={handleOpenTab}
+        onToggleInspector={() => setInspectorOpen((o) => !o)}
+        onOpenCertificate={() => setCertificateOpen(true)}
+      />
+
+      {/* Persistent Full-Bleed 3D Milanese Flagship Vitrine + Collapsible Frosted Inspector */}
       <main>
-        <HeroShowcase />
-        <RunwayTicker />
-        <Suspense fallback={<LabSectionFallback id="bespoke-lab" label="CALIBRATING SABAE MILLIMETER LAB..." />}>
-          <div className="cv-auto">
-            <BespokeSizingLab />
+        <section
+          aria-label="Maison Vera 3D Flagship Vitrine Workbench"
+          className="relative flex w-full flex-col lg:h-[calc(100vh-52px)] lg:min-h-[680px] lg:flex-row"
+        >
+          {/* Persistent Full-Bleed 3D Atelier Stage (NEVER unmounts on tab/drawer switches!) */}
+          <div className="relative h-[500px] w-full flex-1 lg:h-full">
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-[#181512] font-mono-tech text-[10px] uppercase tracking-[0.22em] text-[#E5C98E]">
+                  CALIBRATING VIA MONTENAPOLEONE 3D VITRINE...
+                </div>
+              }
+            >
+              <AtelierVitrine3DStage
+                config={config}
+                cameraMode={cameraMode}
+                lightingPreset={lightingPreset}
+                explodedAmount={explodedAmount}
+                selectedPart={selectedPart}
+                locale={locale}
+                onCameraModeChange={handleCameraModeChange}
+                onLightingPresetChange={handleLightingPresetChange}
+                onExplodedChange={setExplodedAmount}
+                onPartSelect={handlePartSelect}
+              />
+            </Suspense>
           </div>
-        </Suspense>
-        <Suspense fallback={<LabSectionFallback id="optical-rx-lab" label="LOADING OPTICAL RX SAGITTA LAB..." />}>
-          <div className="cv-auto">
-            <OpticalRxLab />
-          </div>
-        </Suspense>
-        <Suspense fallback={<LabSectionFallback id="polarized-glare-lab" label="CALIBRATING POLARIZED GLARE & AR LAB..." />}>
-          <div className="cv-auto">
-            <PolarizedGlareLab />
-          </div>
-        </Suspense>
-        <Suspense fallback={<LabSectionFallback id="lookbook" label="LOADING EDITORIAL LOOKBOOK..." />}>
-          <div className="cv-auto">
-            <EditorialLookbook />
-          </div>
-        </Suspense>
-        <Suspense fallback={<LabSectionFallback id="collection" label="LOADING ARCHIVAL COLLECTION..." />}>
-          <div className="cv-auto">
-            <CatalogSection />
-          </div>
-        </Suspense>
-        <Suspense fallback={<LabSectionFallback id="craft" label="LOADING SABAE CRAFTSMANSHIP..." />}>
-          <div className="cv-auto">
-            <CraftsmanshipStrip />
-          </div>
-        </Suspense>
+
+          {/* Collapsible High-Contrast Frosted Inspector Rail (>= 7:1 Contrast) */}
+          {inspectorOpen && (
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-[#12100E] font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#E5C98E] lg:w-[396px]">
+                  LOADING ATELIER INSPECTOR...
+                </div>
+              }
+            >
+              <AtelierInspectorRail
+                config={config}
+                activeTab={activeTab}
+                selectedPart={selectedPart}
+                locale={locale}
+                currency={currency}
+                apiMode={apiMode}
+                comparisonSlots={comparisonSlots}
+                editionSlots={editionSlots}
+                lastReservation={lastReservation}
+                clientName={clientName}
+                clientEmail={clientEmail}
+                onClientNameChange={setClientName}
+                onClientEmailChange={setClientEmail}
+                onTabChange={setActiveTab}
+                onConfigPatch={handleConfigPatch}
+                onPartSelect={setSelectedPart}
+                onCameraModeChange={handleCameraModeChange}
+                onCurrencyChange={setCurrency}
+                onSaveComparisonSlot={handleSaveComparisonSlot}
+                onLoadComparisonSlot={handleLoadComparisonSlot}
+                onReserveSerial={handleReserveSerial}
+                onOpenCertificate={() => setCertificateOpen(true)}
+                onCollapse={() => setInspectorOpen(false)}
+              />
+            </Suspense>
+          )}
+        </section>
+
+        {/* Below-Fold Full-Width Coupled CAD, Spectral & 3-Edition Comparison Workbench */}
         <Suspense fallback={null}>
-          <RecentlyViewedStrip />
-          <PrivateVaultBanner />
+          <AtelierDeepLabsBand
+            config={config}
+            locale={locale}
+            currency={currency}
+            comparisonSlots={comparisonSlots}
+            onLoadComparisonSlot={handleLoadComparisonSlot}
+            onSaveComparisonSlot={handleSaveComparisonSlot}
+            onCameraModeChange={handleCameraModeChange}
+            onOpenCertificate={() => setCertificateOpen(true)}
+          />
         </Suspense>
       </main>
-      <Suspense fallback={null}>
-        <AtelierManifesto />
-      </Suspense>
 
-      {/* Studio Keyboard Shortcuts Legend Popover (?) */}
-      {shortcutsOpen && (
-        <div
-          data-testid="shortcuts-legend-panel"
-          role="dialog"
-          aria-label={locale === 'en' ? 'Atelier Keyboard Shortcuts' : 'Phím Tắt Studio Atelier'}
-          className="fixed bottom-5 right-5 z-[90] w-72 max-w-[calc(100vw-2.5rem)] border border-[var(--hairline-strong)] bg-[var(--surface)] p-4 shadow-2xl"
-        >
-          <div className="mb-2.5 flex items-center justify-between border-b border-[var(--hairline)] pb-2">
-            <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--ink)]">
-              <Keyboard size={13} strokeWidth={1.6} className="text-[var(--accent)]" />
-              {locale === 'en' ? 'ATELIER SHORTCUTS' : 'PHÍM TẮT ATELIER'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShortcutsOpen(false)}
-              className="border border-[var(--hairline)] p-1 text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"
-              aria-label="Close shortcuts legend"
-            >
-              <X size={12} strokeWidth={1.6} />
-            </button>
-          </div>
-          <div className="space-y-1.5 font-mono-tech text-[10.5px]">
-            {[
-              { k: '1-4', d: locale === 'en' ? 'Switch 3D / AR / CAD / Campaign' : 'Đổi chế độ 3D / AR / CAD / Ảnh' },
-              { k: 'Space', d: locale === 'en' ? 'Play / Pause 3D orbit & sway' : 'Tạm dừng / Chạy xoay 3D' },
-              { k: 'R', d: locale === 'en' ? 'Reset 3D camera & head pose' : 'Đặt lại góc máy & tư thế' },
-              { k: 'L', d: locale === 'en' ? 'Toggle EN / VI language' : 'Đổi ngôn ngữ EN / VI' },
-              { k: 'Ctrl+K', d: locale === 'en' ? 'Open archive search' : 'Mở tìm kiếm bộ sưu tập' },
-              { k: '?', d: locale === 'en' ? 'Toggle shortcuts legend' : 'Hiện / Ẩn bảng phím tắt' },
-            ].map((row) => (
-              <div key={row.k} className="flex items-center justify-between gap-2">
-                <span className="text-[var(--ink-muted)]">{row.d}</span>
-                <kbd className="border border-[var(--hairline-strong)] bg-[var(--bg)] px-1.5 py-0.5 text-[9.5px] text-[var(--ink)]">
-                  {row.k}
-                </kbd>
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* Minimal Milanese Footer */}
+      <footer className="border-t border-white/10 bg-[#0C0B0A] px-4 py-6 text-center font-mono-tech text-[9.5px] uppercase tracking-[0.2em] text-[#A9A091]">
+        MAISON VÉRA MILANO · VIA MONTENAPOLEONE 18 · SABAE GRADE-5 TITANIUM ATELIER · .NET 10 PARITY
+      </footer>
+
+      {/* Branded A4 Certificate of Authenticity & Bespoke Order PDF Modal */}
+      {certificateOpen && (
+        <Suspense fallback={null}>
+          <AtelierCertificateModal
+            config={config}
+            currency={currency}
+            locale={locale}
+            certificateId={
+              lastReservation?.certificateId ??
+              `CERT-${formatSerialCode(config.selectedSerialNumber).replace('/', '-')}-MILANO`
+            }
+            clientName={clientName}
+            clientEmail={clientEmail}
+            onClose={() => setCertificateOpen(false)}
+          />
+        </Suspense>
       )}
-
-      {/* On-Demand Code-Split Overlays, Concierge Drawers & Comparison Matrix */}
-      <Suspense fallback={null}>
-        {stylistOpen && <AtelierStylistDrawer />}
-        {vipLookbookOpen && <VipLookbookDrawer />}
-        {activeLookbookBundleId && <LookbookDrawer />}
-        {quickViewProductId && <ProductQuickView />}
-        {searchOpen && <CommandSearchModal />}
-        {wishlistOpen && <WishlistDrawer />}
-        {bagOpen && <BagDrawer />}
-        {compareIds.length > 0 && <CompareDockModal />}
-        {checkoutOpen && <CheckoutModal />}
-      </Suspense>
-      <ToastStack />
     </div>
-  );
-};
-
-export const App: React.FC = () => {
-  return (
-    <StoreProvider>
-      <StorefrontShell />
-    </StoreProvider>
   );
 };
 
