@@ -1853,10 +1853,9 @@ export class AtelierVitrine3DEngine {
   };
 
   private readonly onWheel = (ev: WheelEvent): void => {
-    if (!ev.ctrlKey) {
-      // Allow gentle zoom only when hovering canvas & clamp cleanly
-      this.userZoomScale = Math.max(0.68, Math.min(1.42, this.userZoomScale + ev.deltaY * 0.00055));
-    }
+    if (!(ev.ctrlKey || ev.metaKey || ev.altKey)) return;
+    ev.preventDefault();
+    this.userZoomScale = Math.max(0.68, Math.min(1.42, this.userZoomScale + ev.deltaY * 0.00055));
   };
 
   private attachPointerControls(): void {
@@ -1867,7 +1866,7 @@ export class AtelierVitrine3DEngine {
     dom.addEventListener('pointermove', this.onPointerMove);
     dom.addEventListener('pointerup', this.onPointerUp);
     dom.addEventListener('pointercancel', this.onPointerUp);
-    dom.addEventListener('wheel', this.onWheel, { passive: true });
+    dom.addEventListener('wheel', this.onWheel, { passive: false });
   }
 
   public dispose(): void {

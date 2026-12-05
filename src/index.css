@@ -50,7 +50,6 @@ html[data-theme='nocturne'] {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
-    overscroll-behavior: contain;
   }
 
   body {
@@ -58,7 +57,6 @@ html[data-theme='nocturne'] {
     background-color: var(--bg);
     color: var(--ink);
     overflow-x: clip;
-    overscroll-behavior: contain;
     transition: background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
@@ -66,6 +64,10 @@ html[data-theme='nocturne'] {
   a,
   [role='tab'] {
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .scroll-contain {
+    overscroll-behavior: contain;
   }
 
   ::selection {

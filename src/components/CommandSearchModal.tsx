@@ -35,7 +35,7 @@ export const CommandSearchModal: React.FC = () => {
   useEffect(() => {
     if (searchOpen) {
       setQuery('');
-      window.setTimeout(() => inputRef.current?.focus(), 40);
+      window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 40);
     }
   }, [searchOpen]);
 
