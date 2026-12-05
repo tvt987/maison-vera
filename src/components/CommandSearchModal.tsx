@@ -103,7 +103,7 @@ export const CommandSearchModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/55 px-4 pt-[10vh] backdrop-blur-xs"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/55 px-4 pt-[10vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Global Command Search"

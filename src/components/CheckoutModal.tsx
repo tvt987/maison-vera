@@ -300,7 +300,7 @@ export const CheckoutModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-label={copy.checkoutTitle}
@@ -588,7 +588,7 @@ export const CheckoutModal: React.FC = () => {
                 >
                   {/* Live Scannable MBBank VietQR Image */}
                   <div className="flex flex-col items-center justify-center border border-[var(--hairline)] bg-white p-3 md:col-span-5">
-                    <img
+                    <img loading="lazy"
                       src={vietQrUrl}
                       alt={`MBBank VietQR ${MBBANK_VIETQR_CONFIG.accountNo} — ${MBBANK_VIETQR_CONFIG.accountName}`}
                       data-testid="mbbank-vietqr-img"

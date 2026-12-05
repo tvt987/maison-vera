@@ -86,7 +86,7 @@ export const AtelierCertificateModal: React.FC<AtelierCertificateModalProps> = (
       aria-modal="true"
       aria-label="Maison Vera Certificate of Authenticity"
       data-testid="certificate-modal"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4"
     >
       <div className="relative flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden border border-[#DFC082]/45 bg-[#FAF7F1] text-[#141210] shadow-2xl">
         {/* Non-print Action Toolbar */}

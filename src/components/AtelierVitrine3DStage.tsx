@@ -174,7 +174,7 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
                 transform: `translate3d(${Math.round(pin.cardX)}px, ${Math.round(pin.cardY)}px, 0)`,
                 width: `${pin.widthPx}px`,
               }}
-              className="absolute left-0 top-0 border border-[#DFC082]/60 bg-[#12100E]/92 px-2.5 py-1.5 text-[#F7F3EB] shadow-xl backdrop-blur-md"
+              className="absolute left-0 top-0 border border-[#DFC082]/60 bg-[#12100E]/92 px-2.5 py-1.5 text-[#F7F3EB] shadow-xl"
             >
               <div className="font-mono-tech text-[8.5px] uppercase tracking-[0.16em] text-[#DFC082]">
                 {pin.badge}

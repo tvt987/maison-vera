@@ -34,7 +34,7 @@ export const AtelierMasthead: React.FC<AtelierMastheadProps> = ({
   onOpenCertificate,
 }) => {
   return (
-    <header className="sticky top-0 z-50 h-[52px] w-full border-b border-[#DFC082]/25 bg-[#12100E]/96 text-[#F7F3EB] backdrop-blur-md">
+    <header className="sticky top-0 z-50 h-[52px] w-full border-b border-[#DFC082]/25 bg-[#12100E]/96 text-[#F7F3EB]">
       <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-5">
         {/* Left Wordmark + Milanese Flagship Stamp */}
         <div className="flex min-w-0 items-center gap-2.5">

@@ -78,7 +78,7 @@ export const AtelierStylistDrawer: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex justify-end bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-[95] flex justify-end bg-black/50"
       role="dialog"
       aria-modal="true"
       aria-label={copy.stylistTitle}

@@ -472,7 +472,7 @@ export const HeroShowcase: React.FC = () => {
         {/* Right Primary Interactive 3D Stage: 3D VIRTUAL TRY-ON | SCULPTURAL 3D CAD | WEBCAM AR | EDITORIAL CAMPAIGN */}
         <div className="archival-grid relative flex min-h-[600px] flex-col justify-between overflow-hidden bg-[var(--studio-bg)] sm:min-h-[660px] lg:col-span-7 lg:min-h-[720px]">
           {/* Top Haute-Couture 4-Mode Switcher + Export Portrait Action */}
-          <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--surface)]/92 px-4 py-3 backdrop-blur-md sm:px-6">
+          <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--surface)]/92 px-4 py-3 sm:px-6">
             <div
               role="tablist"
               aria-label="Primary 3D Eyewear Stage Modes"
@@ -612,7 +612,7 @@ export const HeroShowcase: React.FC = () => {
             {stageMode === 'tryon' && (
               <div
                 data-testid="tryon-fit-hud"
-                className="pointer-events-none absolute left-5 top-4 z-20 hidden max-w-[235px] border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-3 py-2 backdrop-blur-md sm:block"
+                className="pointer-events-none absolute left-5 top-4 z-20 hidden max-w-[235px] border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-3 py-2 sm:block"
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="font-mono-tech text-[8.5px] uppercase tracking-[0.18em] text-[var(--ink-muted)]">
@@ -651,7 +651,7 @@ export const HeroShowcase: React.FC = () => {
             {stageMode === 'tryon' && (
               <div
                 data-testid="tryon-optical-pill"
-                className="pointer-events-none absolute bottom-3 left-3 z-20 hidden flex-wrap items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-md sm:bottom-4 sm:left-5 sm:flex"
+                className="pointer-events-none absolute bottom-3 left-3 z-20 hidden flex-wrap items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.12em] text-[var(--ink)] sm:bottom-4 sm:left-5 sm:flex"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                 <span>{fitEval.archetype.shortLabel[locale]}</span>
@@ -703,7 +703,7 @@ export const HeroShowcase: React.FC = () => {
               />
 
               <div className="absolute bottom-5 left-5 right-5 z-20 flex flex-wrap items-end justify-between gap-3 sm:left-7 sm:right-7">
-                <div className="border border-white/25 bg-[#111111]/72 px-3.5 py-2 text-[#F6F3ED] backdrop-blur-md">
+                <div className="border border-white/25 bg-[#111111]/72 px-3.5 py-2 text-[#F6F3ED]">
                   <p className="font-mono-tech text-[9px] uppercase tracking-[0.22em] text-[#D4B483]">
                     {copy.heroCampaignCaption}
                   </p>
@@ -739,7 +739,7 @@ export const HeroShowcase: React.FC = () => {
                     setStageMode('cad');
                     setHeroConfig((prev) => ({ ...prev, cameraPreset: 'exploded' }));
                   }}
-                  className="inline-flex items-center gap-2 border border-white/35 bg-[#FDFBF7]/92 px-3.5 py-2 font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#111111] backdrop-blur-md transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-white"
+                  className="inline-flex items-center gap-2 border border-white/35 bg-[#FDFBF7]/92 px-3.5 py-2 font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#111111] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-white"
                 >
                   <Box size={12} strokeWidth={1.6} />
                   {copy.camExploded} 3D
@@ -795,7 +795,7 @@ export const HeroShowcase: React.FC = () => {
           </div>
 
           {/* Bottom Interactive On-Stage Controls Dock */}
-          <div className="relative z-30 space-y-2.5 border-t border-[var(--hairline)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur-md sm:px-6">
+          <div className="relative z-30 space-y-2.5 border-t border-[var(--hairline)] bg-[var(--surface)]/95 px-4 py-3 sm:px-6">
             {stageMode === 'tryon' && (
               <>
                 {/* Row 1: Face Archetype Morph Pills + Frame SKU Switcher */}

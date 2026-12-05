@@ -150,7 +150,7 @@ export const EditorialLookbook: React.FC = () => {
               />
 
               {/* Top Editorial Stamp Overlay */}
-              <div className="pointer-events-none absolute left-5 top-5 flex items-center gap-3 border border-white/25 bg-[#111111]/65 px-3 py-1.5 font-mono-tech text-[10px] uppercase tracking-[0.2em] text-[#F6F3ED] backdrop-blur-md">
+              <div className="pointer-events-none absolute left-5 top-5 flex items-center gap-3 border border-white/25 bg-[#111111]/65 px-3 py-1.5 font-mono-tech text-[10px] uppercase tracking-[0.2em] text-[#F6F3ED]">
                 <span>{look.plateCode}</span>
                 <span className="opacity-45">|</span>
                 <span>{look.seasonStamp}</span>
@@ -179,7 +179,7 @@ export const EditorialLookbook: React.FC = () => {
                       top: `${spot.yPercent}%`,
                     }}
                     aria-label={`${spot.index}: ${spot.note[locale]}`}
-                    className={`hotspot-pulse absolute -translate-x-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full border font-mono-tech text-[11px] font-medium backdrop-blur-md transition-transform duration-200 hover:scale-110 ${
+                    className={`hotspot-pulse absolute -translate-x-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full border font-mono-tech text-[11px] font-medium transition-transform duration-200 hover:scale-110 ${
                       isActive
                         ? 'z-20 scale-110 border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xl'
                         : 'z-10 border-white/75 bg-[#111111]/55 text-[#FDFBF7] shadow-lg'

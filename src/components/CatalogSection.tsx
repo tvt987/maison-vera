@@ -117,7 +117,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         {/* Top Badges & Action Icons (Compare, Quick-View, Wishlist) */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between">
           <div className="flex flex-col gap-1">
-            <span className="border border-[var(--hairline)] bg-[var(--surface)]/90 px-2 py-0.5 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink-muted)] backdrop-blur-sm">
+            <span className="border border-[var(--hairline)] bg-[var(--surface)]/90 px-2 py-0.5 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink-muted)]">
               {product.editionStamp}
             </span>
             {isSoldOut ? (
@@ -138,7 +138,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               onClick={() => toggleCompare(product.id)}
               aria-label={`${copy.cardCompare} ${product.name[locale]}`}
               title={comparing ? copy.cardComparing : copy.cardCompare}
-              className={`flex h-8 w-8 items-center justify-center border backdrop-blur-sm transition-colors ${
+              className={`flex h-8 w-8 items-center justify-center border transition-colors ${
                 comparing
                   ? 'border-[var(--olive)] bg-[var(--olive)] text-white'
                   : 'border-[var(--hairline)] bg-[var(--surface)]/90 text-[var(--ink)] hover:border-[var(--ink)]'
@@ -151,7 +151,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               data-testid={`quickview-btn-${product.sku}`}
               onClick={() => openQuickView(product.id)}
               aria-label={`${copy.cardQuickView} ${product.name[locale]}`}
-              className="flex h-8 w-8 items-center justify-center border border-[var(--hairline)] bg-[var(--surface)]/90 text-[var(--ink)] backdrop-blur-sm transition-colors hover:border-[var(--ink)]"
+              className="flex h-8 w-8 items-center justify-center border border-[var(--hairline)] bg-[var(--surface)]/90 text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
             >
               <Eye size={14} strokeWidth={1.5} />
             </button>
@@ -160,7 +160,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               data-testid={`wishlist-toggle-${product.sku}`}
               onClick={() => toggleWishlist(product.id)}
               aria-label={copy.wishlist}
-              className={`flex h-8 w-8 items-center justify-center border backdrop-blur-sm transition-colors ${
+              className={`flex h-8 w-8 items-center justify-center border transition-colors ${
                 wishlisted
                   ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]'
                   : 'border-[var(--hairline)] bg-[var(--surface)]/90 text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
@@ -201,7 +201,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Quick-Add Size Bar on Hover */}
         <div
-          className={`absolute inset-x-0 bottom-0 z-20 border-t border-[var(--hairline)] bg-[var(--surface)]/95 px-3 py-2.5 backdrop-blur-md transition-all duration-300 ${
+          className={`absolute inset-x-0 bottom-0 z-20 border-t border-[var(--hairline)] bg-[var(--surface)]/95 px-3 py-2.5 transition-all duration-300 ${
             hovered
               ? 'translate-y-0 opacity-100'
               : 'translate-y-full opacity-0 group-focus-within:translate-y-0 group-focus-within:opacity-100'

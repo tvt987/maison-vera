@@ -164,7 +164,7 @@ export const AtelierInspectorRail: React.FC<AtelierInspectorRailProps> = ({
     <aside
       data-testid="atelier-inspector-rail"
       aria-label={locale === 'en' ? 'Atelier Bespoke Inspector Workbench' : 'Bảng Điều Khiển Chế Tác Atelier'}
-      className="flex h-full w-full flex-col border-t border-[#DFC082]/25 bg-[#12100E]/96 text-[#F7F3EB] backdrop-blur-xl lg:w-[396px] lg:shrink-0 lg:border-l lg:border-t-0"
+      className="flex h-full w-full flex-col border-t border-[#DFC082]/25 bg-[#12100E]/96 text-[#F7F3EB] lg:w-[396px] lg:shrink-0 lg:border-l lg:border-t-0"
     >
       {/* Top Rail Header + Collapse Control */}
       <div className="flex items-center justify-between border-b border-white/12 px-3.5 py-2.5">

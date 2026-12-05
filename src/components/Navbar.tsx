@@ -51,7 +51,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--hairline)] bg-[var(--bg)]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-[var(--hairline)] bg-[var(--bg)]/90">
       {/* Archival Top Telemetry Ribbon */}
       <div className="border-b border-[var(--hairline)] px-4 py-1.5 text-[10px] tracking-[0.2em] text-[var(--ink-muted)] sm:px-8">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between font-mono-tech uppercase">

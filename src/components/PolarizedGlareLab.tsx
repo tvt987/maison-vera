@@ -650,10 +650,10 @@ export const PolarizedGlareLab: React.FC = () => {
                 </svg>
 
                 {/* Left & Right Corner Optical Badges */}
-                <div className="pointer-events-none absolute left-3 top-3 border border-white/25 bg-[#111111]/78 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#F6F3ED] backdrop-blur-sm">
+                <div className="pointer-events-none absolute left-3 top-3 border border-white/25 bg-[#111111]/78 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#F6F3ED]">
                   {isEn ? 'UNCOATED CR-39 · 12.0% CUT' : 'CR-39 TRẦN · KHỬ 12.0%'}
                 </div>
-                <div className="pointer-events-none absolute right-3 top-3 border border-[#D4B483]/60 bg-[#111111]/82 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#D4B483] backdrop-blur-sm">
+                <div className="pointer-events-none absolute right-3 top-3 border border-[#D4B483]/60 bg-[#111111]/82 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#D4B483]">
                   {telemetry.coating.shortLabel[locale]} · -{telemetry.glareAttenuationPercent.toFixed(1)}%
                 </div>
 

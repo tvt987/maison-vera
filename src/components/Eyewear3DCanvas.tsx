@@ -708,7 +708,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         renderer = new THREE.WebGLRenderer({
           antialias: true,
           alpha: true,
-          preserveDrawingBuffer: true,
+          preserveDrawingBuffer: false,
           powerPreference: 'high-performance',
         });
       } catch {
@@ -1905,7 +1905,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         {/* Throttled 500ms Live FPS / Frame-Time Telemetry Pill (Zero 60Hz React Re-renders) */}
         <div
           data-testid="eyewear-fps-pill"
-          className={`pointer-events-none absolute right-3 z-[18] inline-flex items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] tabular-nums text-[var(--ink)] backdrop-blur-md sm:right-5 ${
+          className={`pointer-events-none absolute right-3 z-[18] inline-flex items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.14em] tabular-nums text-[var(--ink)] sm:right-5 ${
             glareSplitEnabled && (stageMode === 'tryon' || stageMode === 'ar')
               ? 'top-12 sm:top-14'
               : 'top-3 sm:top-4'
@@ -1961,7 +1961,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
                 <rect x="0" y="256" width="600" height="11" fill="url(#riviera-streak)" opacity="0.64" />
                 <rect x="0" y="314" width="600" height="6" fill="url(#riviera-streak)" opacity="0.52" />
               </svg>
-              <div className="absolute left-3 top-[116px] border border-amber-900/35 bg-[#111111]/82 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.15em] text-[#FCE7BD] backdrop-blur-sm sm:left-5 sm:top-[122px]">
+              <div className="absolute left-3 top-[116px] border border-amber-900/35 bg-[#111111]/82 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.15em] text-[#FCE7BD] sm:left-5 sm:top-[122px]">
                 {locale === 'en' ? 'UNPOLARIZED RIVIERA GLARE' : 'CHÓI NGANG CHƯA PHÂN CỰC'}
               </div>
             </div>
@@ -1976,7 +1976,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
                 ).toFixed(3)}) 0%, rgba(184, 74, 39, 0.03) 100%)`,
               }}
             >
-              <div className="absolute right-3 top-3 border border-[#D4B483]/50 bg-[#111111]/84 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.15em] text-[#D4B483] backdrop-blur-sm sm:right-5 sm:top-4">
+              <div className="absolute right-3 top-3 border border-[#D4B483]/50 bg-[#111111]/84 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.15em] text-[#D4B483] sm:right-5 sm:top-4">
                 {locale === 'en' ? 'POLARIZED' : 'PHÂN CỰC'} · -{glareShield.glareReductionPercent}% (θ={glareShield.glareAngleDeg.toFixed(0)}°)
               </div>
             </div>
@@ -2016,7 +2016,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         {stageMode === 'ar' && arStatus === 'fallback' && (
           <div
             data-testid="webcam-ar-fallback"
-            className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--studio-bg)]/94 p-6 backdrop-blur-md"
+            className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--studio-bg)]/94 p-6"
           >
             <div className="max-w-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-6 text-center shadow-lg">
               <div className="mx-auto flex h-11 w-11 items-center justify-center border border-[var(--accent)]/40 bg-[var(--bg)] text-[var(--accent)]">
@@ -2054,7 +2054,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
 
         {/* Webcam AR Requesting Indicator */}
         {stageMode === 'ar' && arStatus === 'requesting' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--studio-bg)]/84 p-4 backdrop-blur-sm">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--studio-bg)]/84 p-4">
             <div className="flex flex-col items-center gap-3 border border-[var(--hairline-strong)] bg-[var(--surface)] px-5 py-4 text-center">
               <span className="font-mono-tech text-[10px] uppercase tracking-[0.2em] text-[var(--ink)]">
                 {locale === 'en'
@@ -2076,7 +2076,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
 
         {/* Webcam AR Live Tracking Badge */}
         {stageMode === 'ar' && arStatus === 'active' && (
-          <div className="pointer-events-none absolute left-4 top-4 z-15 flex items-center gap-2 border border-[var(--hairline-strong)] bg-[#111111]/82 px-3 py-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.16em] text-[#F6F3ED] backdrop-blur-md">
+          <div className="pointer-events-none absolute left-4 top-4 z-15 flex items-center gap-2 border border-[var(--hairline-strong)] bg-[#111111]/82 px-3 py-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.16em] text-[#F6F3ED]">
             <span
               className={`h-2 w-2 rounded-full ${
                 arTracked ? 'bg-emerald-400' : 'bg-amber-400'
@@ -2098,7 +2098,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         {stageMode === 'cad' && (
           <div
             data-testid="3d-optical-hud"
-            className="pointer-events-none absolute bottom-4 left-5 z-10 flex flex-wrap items-center gap-2 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-3 py-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink)] backdrop-blur-md sm:left-7"
+            className="pointer-events-none absolute bottom-4 left-5 z-10 flex flex-wrap items-center gap-2 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 px-3 py-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink)] sm:left-7"
           >
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
             <span>PMREM HDRI</span>
@@ -2123,19 +2123,19 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
             data-testid="exploded-callouts"
             className="pointer-events-none absolute inset-0 z-10 hidden sm:block"
           >
-            <div className="absolute left-[8%] top-[22%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm backdrop-blur-sm">
+            <div className="absolute left-[8%] top-[22%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm">
               <span className="text-[var(--accent)]">01 · </span>
               {locale === 'en' ? 'ZERO-SOLDER TI BRIDGE' : 'CẦU KÍNH TITAN KHÔNG HÀN'}
             </div>
-            <div className="absolute right-[7%] top-[25%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm backdrop-blur-sm">
+            <div className="absolute right-[7%] top-[25%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm">
               <span className="text-[var(--accent)]">02 · </span>
               {locale === 'en' ? '5-BARREL CNC HINGE' : 'BẢN LỀ CNC 5 CHẤU'}
             </div>
-            <div className="absolute left-[12%] bottom-[22%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm backdrop-blur-sm">
+            <div className="absolute left-[12%] bottom-[22%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm">
               <span className="text-[var(--accent)]">03 · </span>
               {locale === 'en' ? 'CR-39 IRIDESCENT OPTICS' : 'TRÒNG QUANG HỌC CR-39'}
             </div>
-            <div className="absolute right-[10%] bottom-[20%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm backdrop-blur-sm">
+            <div className="absolute right-[10%] bottom-[20%] border border-[var(--hairline-strong)] bg-[var(--surface)]/92 px-2.5 py-1 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[var(--ink)] shadow-sm">
               <span className="text-[var(--accent)]">04 · </span>
               {locale === 'en' ? '4MM GRADE-5 BEVEL RIM' : 'VÀNH TITAN CẤP 5 DÀY 4MM'}
             </div>
@@ -2144,7 +2144,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
 
         {/* Quick 3/4 Pose & Reset Micro-Bar in Try-On Mode (Bottom Right of Canvas) */}
         {stageMode === 'tryon' && (
-          <div className="absolute bottom-3 right-3 z-15 flex items-center gap-1 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 p-0.5 backdrop-blur-md sm:bottom-4 sm:right-5">
+          <div className="absolute bottom-3 right-3 z-15 flex items-center gap-1 border border-[var(--hairline-strong)] bg-[var(--surface)]/90 p-0.5 sm:bottom-4 sm:right-5">
             {[
               { id: 'pose-left', label: '-34°', yaw: -34, pitch: 4 },
               { id: 'pose-front', label: '0°', yaw: 0, pitch: 2 },
