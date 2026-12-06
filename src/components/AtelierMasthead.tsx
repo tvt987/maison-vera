@@ -15,6 +15,7 @@ interface AtelierMastheadProps {
   onOpenTab: (tab: WorkbenchTabId) => void;
   onToggleInspector: () => void;
   onOpenCertificate: () => void;
+  docsLauncherSlot?: React.ReactNode;
 }
 
 /**
@@ -32,6 +33,7 @@ export const AtelierMasthead: React.FC<AtelierMastheadProps> = ({
   onOpenTab,
   onToggleInspector,
   onOpenCertificate,
+  docsLauncherSlot,
 }) => {
   return (
     <header className="sticky top-0 z-50 h-[52px] w-full border-b border-[#DFC082]/25 bg-[#12100E]/96 text-[#F7F3EB]">
@@ -104,6 +106,8 @@ export const AtelierMasthead: React.FC<AtelierMastheadProps> = ({
           >
             {locale.toUpperCase()}
           </button>
+
+          {docsLauncherSlot}
 
           <button
             type="button"

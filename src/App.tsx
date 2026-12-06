@@ -35,6 +35,11 @@ const AtelierCertificateModal = lazy(() =>
     default: m.AtelierCertificateModal,
   }))
 );
+const ProjectDocsDrawer = lazy(() =>
+  import('./components/ProjectDocsDrawer').then((m) => ({
+    default: m.ProjectDocsDrawer,
+  }))
+);
 
 export const App: React.FC = () => {
   const [locale, setLocale] = useState<Locale>('en');
@@ -166,6 +171,11 @@ export const App: React.FC = () => {
         onOpenTab={handleOpenTab}
         onToggleInspector={() => setInspectorOpen((o) => !o)}
         onOpenCertificate={() => setCertificateOpen(true)}
+        docsLauncherSlot={
+          <Suspense fallback={null}>
+            <ProjectDocsDrawer locale={locale} />
+          </Suspense>
+        }
       />
 
       {/* Persistent Full-Bleed 3D Milanese Flagship Vitrine + Collapsible Frosted Inspector */}
