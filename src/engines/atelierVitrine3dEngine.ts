@@ -27,11 +27,23 @@ import {
   createPolarizedGlareRigMaterial,
 } from '../graphics/eyewearOpticsShaders';
 import {
+  createLivingOpticianActors,
+  type LivingOpticianActorsRig,
+} from '../graphics/livingOpticianActors';
+import {
   ATELIER_PART_SPECS,
   computeLensOpticalSpectrum,
   formatSerialCode,
   getFrameMaterialSpec,
 } from './atelierBespokeEngine';
+import {
+  createOpticianDirectorState,
+  evaluateOpticianPoseTargets,
+  selectOpticianPhase,
+  stepOpticianDirector,
+  type OpticianDirectorState,
+  type OpticianPhaseId,
+} from './atelierOpticianDirector';
 import type {
   AtelierCameraMode,
   AtelierEditionConfig,
@@ -45,6 +57,7 @@ export interface VitrineStageCallbacks {
   readonly onPartSelect?: (partId: AtelierPartId) => void;
   readonly onProjectedPins?: (pins: ProjectedCalloutPin[]) => void;
   readonly onMetricsUpdate?: (metrics: TvtStageMetrics) => void;
+  readonly onOpticianPhaseChange?: (phase: OpticianPhaseId, autoCycle: boolean) => void;
 }
 
 export interface VitrineCameraPresetSpec {
@@ -58,9 +71,9 @@ export interface VitrineCameraPresetSpec {
 
 export const VITRINE_CAMERA_PRESETS: Readonly<Record<AtelierCameraMode, VitrineCameraPresetSpec>> = {
   hero: {
-    position: [1.72, 2.06, 5.05],
-    target: [0.0, 0.88, -0.12],
-    fov: 35,
+    position: [0.95, 2.02, 6.65],
+    target: [0.56, 1.12, -0.24],
+    fov: 36,
     defaultExploded: 0.0,
     polarizerRigActive: false,
   },
@@ -674,6 +687,23 @@ export class AtelierVitrine3DEngine {
   private lastMonogramKey = '';
   private lastPlaqueKey = '';
 
+  // Wave 18 Living World: Parisian Master Optician & Activity Director
+  private readonly livingOptician: LivingOpticianActorsRig;
+  private opticianDirector: OpticianDirectorState = createOpticianDirectorState('pd-fitting', true);
+  private currentPdMm = 64;
+  private baseGlareCutRatio = 0.994;
+  private baseLensOpacity = 0.78;
+  private smoothPhotochromicBoost = 0;
+  private readonly baseLensTopColor = new THREE.Color('#B86A2A');
+  private readonly baseLensBottomColor = new THREE.Color('#7D4114');
+  private readonly baseLensArColor = new THREE.Color('#F2C078');
+  private readonly uvDarkTopColor = new THREE.Color('#191722');
+  private readonly uvDarkBottomColor = new THREE.Color('#100F18');
+  private readonly uvArGlowColor = new THREE.Color('#C29BFF');
+  private readonly scratchLensTop = new THREE.Color();
+  private readonly scratchLensBottom = new THREE.Color();
+  private readonly scratchLensAr = new THREE.Color();
+
   // Pointer orbit / pick state
   private isDragging = false;
   private dragMovedPx = 0;
@@ -695,7 +725,7 @@ export class AtelierVitrine3DEngine {
     this.sceneFog = new THREE.FogExp2(LIGHTING_PRESETS['milan-daylight'].fogHex, 0.042);
     this.scene.fog = this.sceneFog;
 
-    this.camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.08, 48);
+    this.camera = new THREE.PerspectiveCamera(VITRINE_CAMERA_PRESETS.hero.fov, 16 / 9, 0.08, 48);
     this.camera.position.copy(this.targetCamPos);
     this.camera.lookAt(this.currentLookAt);
 
@@ -706,8 +736,8 @@ export class AtelierVitrine3DEngine {
       hasRaycast: true,
       enablePostBloomOnHighGpu: true,
       bloomOptions: { strength: 0.22, radius: 0.42, threshold: 1.08, resolutionScale: 0.5 },
-      swiftshaderMinFrameIntervalMs: 145,
-      swiftshaderMaxDpr: 1.0,
+      swiftshaderMinFrameIntervalMs: 260,
+      swiftshaderMaxDpr: 0.85,
       preserveDrawingBuffer: false,
     });
 
@@ -900,6 +930,13 @@ export class AtelierVitrine3DEngine {
 
     // 7. Build Precision Multi-Part Sculpted Haute-Eyewear Optical Masterpiece
     this.buildSculptedEyewearAssembly();
+
+    // 7b. Mount Wave 18 Living Parisian Master Optician, Precision Caliper/UV Wand, Velvet Tray & Optical Halos
+    this.livingOptician = createLivingOpticianActors({
+      registry: reg,
+      goldMap: this.goldPbr.map,
+    });
+    this.scene.add(this.livingOptician.root);
 
     // 8. Sync initial config, lighting & materials
     this.updateConfig(initialConfig);
@@ -1494,11 +1531,17 @@ export class AtelierVitrine3DEngine {
     // Sync Custom GLSL Optical Lens Shader Uniforms 1:1 with Spectral Transmittance Lab!
     const glareCutRatio = spectrum.glareAttenuationPercent / 100.0;
     const arIntensity = config.lensOpticId === 'blue-cut-ar' ? 1.15 : 0.78;
+    this.currentPdMm = config.pdMm;
+    this.baseGlareCutRatio = glareCutRatio;
+    this.baseLensOpacity = spectrum.shaderOpacity;
+    this.baseLensTopColor.set(spectrum.shaderTopHex);
+    this.baseLensBottomColor.set(spectrum.shaderBottomHex);
+    this.baseLensArColor.set(spectrum.shaderArSheenHex);
     for (const lensMat of [this.leftLensMat, this.rightLensMat]) {
-      (lensMat.uniforms.uTopColor.value as THREE.Color).set(spectrum.shaderTopHex);
-      (lensMat.uniforms.uBottomColor.value as THREE.Color).set(spectrum.shaderBottomHex);
-      (lensMat.uniforms.uArSheenColor.value as THREE.Color).set(spectrum.shaderArSheenHex);
-      lensMat.uniforms.uOpacity.value = spectrum.shaderOpacity;
+      (lensMat.uniforms.uTopColor.value as THREE.Color).copy(this.baseLensTopColor);
+      (lensMat.uniforms.uBottomColor.value as THREE.Color).copy(this.baseLensBottomColor);
+      (lensMat.uniforms.uArSheenColor.value as THREE.Color).copy(this.baseLensArColor);
+      lensMat.uniforms.uOpacity.value = this.baseLensOpacity;
       lensMat.uniforms.uArIntensity.value = arIntensity;
       lensMat.uniforms.uGlareCutRatio.value = glareCutRatio;
     }
@@ -1639,6 +1682,22 @@ export class AtelierVitrine3DEngine {
     this.locale = locale;
   }
 
+  public setOpticianPhase(phase: OpticianPhaseId, pauseAutoCycle = true): void {
+    this.opticianDirector = selectOpticianPhase(this.opticianDirector, phase, pauseAutoCycle);
+  }
+
+  public setOpticianAutoCycle(enabled: boolean): void {
+    if (this.opticianDirector.autoCycle === enabled) return;
+    this.opticianDirector = {
+      ...this.opticianDirector,
+      autoCycle: enabled,
+    };
+  }
+
+  public getOpticianDirectorState(): OpticianDirectorState {
+    return this.opticianDirector;
+  }
+
   public resetView(): void {
     this.setCameraMode(this.activeCameraMode);
   }
@@ -1707,11 +1766,54 @@ export class AtelierVitrine3DEngine {
       this.camera.updateProjectionMatrix();
     }
 
-    // 3. Update All 4 Custom GLSL Shaders Time & Interactive Uniforms
+    // 3. Update Wave 18 Living Parisian Master Optician Choreography (Zero Allocation)
+    const prevPhase = this.opticianDirector.activePhase;
+    this.opticianDirector = stepOpticianDirector(this.opticianDirector, dt);
+    if (this.opticianDirector.activePhase !== prevPhase) {
+      this.callbacks.onOpticianPhaseChange?.(
+        this.opticianDirector.activePhase,
+        this.opticianDirector.autoCycle
+      );
+    }
+    const optTargets = evaluateOpticianPoseTargets(
+      this.opticianDirector,
+      elapsedSec,
+      this.currentPdMm
+    );
+    this.livingOptician.update(optTargets, dt, elapsedSec, this.baseGlareCutRatio);
+
+    // Smooth live photochromic lens eclipse deepening during UV Photochromic phase
+    this.smoothPhotochromicBoost = dampValue(
+      this.smoothPhotochromicBoost,
+      optTargets.photochromicTintBoost,
+      4.5,
+      dt
+    );
+    const uvMix = this.smoothPhotochromicBoost;
+    this.scratchLensTop.copy(this.baseLensTopColor).lerp(this.uvDarkTopColor, uvMix * 0.86);
+    this.scratchLensBottom.copy(this.baseLensBottomColor).lerp(this.uvDarkBottomColor, uvMix * 0.90);
+    this.scratchLensAr.copy(this.baseLensArColor).lerp(this.uvArGlowColor, uvMix * 0.72);
+    const dynamicLensOpacity = Math.min(0.96, this.baseLensOpacity + uvMix * 0.24);
+
+    // 4. Update All Custom GLSL Shaders Time & Interactive Uniforms
     this.leftLensMat.uniforms.uTime.value = elapsedSec;
     this.rightLensMat.uniforms.uTime.value = elapsedSec;
-    this.leftLensMat.uniforms.uPolarizerRigActive.value = this.currentPolarizerRig;
-    this.rightLensMat.uniforms.uPolarizerRigActive.value = this.currentPolarizerRig;
+    (this.leftLensMat.uniforms.uTopColor.value as THREE.Color).copy(this.scratchLensTop);
+    (this.rightLensMat.uniforms.uTopColor.value as THREE.Color).copy(this.scratchLensTop);
+    (this.leftLensMat.uniforms.uBottomColor.value as THREE.Color).copy(this.scratchLensBottom);
+    (this.rightLensMat.uniforms.uBottomColor.value as THREE.Color).copy(this.scratchLensBottom);
+    (this.leftLensMat.uniforms.uArSheenColor.value as THREE.Color).copy(this.scratchLensAr);
+    (this.rightLensMat.uniforms.uArSheenColor.value as THREE.Color).copy(this.scratchLensAr);
+    this.leftLensMat.uniforms.uOpacity.value = dynamicLensOpacity;
+    this.rightLensMat.uniforms.uOpacity.value = dynamicLensOpacity;
+    this.leftLensMat.uniforms.uPolarizerRigActive.value = Math.max(
+      this.currentPolarizerRig,
+      optTargets.malusCurtainOpacity * 0.48
+    );
+    this.rightLensMat.uniforms.uPolarizerRigActive.value = Math.max(
+      this.currentPolarizerRig,
+      optTargets.malusCurtainOpacity * 0.48
+    );
     this.leftLensMat.uniforms.uEveningMode.value = this.currentEvening;
     this.rightLensMat.uniforms.uEveningMode.value = this.currentEvening;
     this.leftLensMat.uniforms.uHighlight.value =
@@ -1722,7 +1824,7 @@ export class AtelierVitrine3DEngine {
     this.nicheGlowMat.uniforms.uTime.value = elapsedSec;
     this.causticMat.uniforms.uTime.value = elapsedSec;
     this.causticMat.uniforms.uStrength.value =
-      (1.0 - ex * 0.72) * (this.currentEvening > 0.5 ? 0.92 : 0.68);
+      (1.0 - ex * 0.72) * (this.currentEvening > 0.5 ? 0.92 : 0.68) * optTargets.causticBoost;
 
     this.polarizerRigMat.uniforms.uTime.value = elapsedSec;
     this.polarizerRigMat.uniforms.uRigActive.value = this.currentPolarizerRig;

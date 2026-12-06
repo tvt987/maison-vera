@@ -175,7 +175,7 @@ export const App: React.FC = () => {
           className="relative flex w-full flex-col lg:h-[calc(100vh-52px)] lg:min-h-[680px] lg:flex-row"
         >
           {/* Persistent Full-Bleed 3D Atelier Stage (NEVER unmounts on tab/drawer switches!) */}
-          <div className="relative h-[500px] w-full flex-1 lg:h-full">
+          <div className="relative min-h-[540px] w-full flex-1 lg:h-full lg:min-h-0">
             <Suspense
               fallback={
                 <div className="flex h-full w-full items-center justify-center bg-[#181512] font-mono-tech text-[10px] uppercase tracking-[0.22em] text-[#E5C98E]">
