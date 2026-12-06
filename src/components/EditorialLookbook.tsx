@@ -1,6 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, Layers, Plus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getMediaUrl, PRODUCT_BY_ID } from '../data/catalog';
@@ -10,8 +8,6 @@ import { atelierAudio } from '../engines/atelierAudio';
 import { formatMoney } from '../engines/currency';
 import { LookbookArt } from './LookbookArt';
 import { ProductMedia } from './ProductMedia';
-
-gsap.registerPlugin(ScrollTrigger);
 
 export const EditorialLookbook: React.FC = () => {
   const {
@@ -39,28 +35,26 @@ export const EditorialLookbook: React.FC = () => {
   );
   const bundleFinalUsd = Math.round(bundleRetailUsd * (1 - look.bundleDiscountRate));
 
-  // Subtle GSAP editorial shutter unveil on plate switch or scroll entry
+  // Native compositor editorial shutter unveil on plate switch (zero GSAP dependency)
   useEffect(() => {
     const el = plateRef.current;
-    if (!el) return;
+    if (!el || typeof el.animate !== 'function') return;
     const prefersReduced =
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        el,
-        { clipPath: 'inset(6% 0% 0% 0%)', scale: 1.03 },
-        {
-          clipPath: 'inset(0% 0% 0% 0%)',
-          scale: 1,
-          duration: 0.72,
-          ease: 'power3.out',
-        }
-      );
-    }, el);
-    return () => ctx.revert();
+    const anim = el.animate(
+      [
+        { clipPath: 'inset(6% 0% 0% 0%)', transform: 'scale(1.03)' },
+        { clipPath: 'inset(0% 0% 0% 0%)', transform: 'scale(1)' },
+      ],
+      {
+        duration: 720,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      }
+    );
+    return () => anim.cancel();
   }, [activeLookIdx]);
 
   return (

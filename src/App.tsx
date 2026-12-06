@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, startTransition, Suspense, useCallback, useEffect, useState } from 'react';
 import { AtelierMasthead } from './components/AtelierMasthead';
 import { atelierApiClient } from './engines/apiClient';
 import {
@@ -110,8 +110,10 @@ export const App: React.FC = () => {
   }, []);
 
   const handleOpenTab = useCallback((tab: WorkbenchTabId) => {
-    setActiveTab(tab);
-    setInspectorOpen(true);
+    startTransition(() => {
+      setActiveTab(tab);
+      setInspectorOpen(true);
+    });
   }, []);
 
   const handleSaveComparisonSlot = useCallback(

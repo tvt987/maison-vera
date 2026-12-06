@@ -536,11 +536,11 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       scene: THREE.Scene | null;
       pmrem: THREE.PMREMGenerator | null;
       envRT: THREE.WebGLRenderTarget | null;
-      metal: THREE.MeshPhysicalMaterial | null;
-      lens: THREE.MeshPhysicalMaterial | null;
+      metal: THREE.MeshStandardMaterial | null;
+      lens: THREE.MeshStandardMaterial | null;
       lensGradientTex: THREE.CanvasTexture | null;
       plinthMat: THREE.MeshStandardMaterial | null;
-      alabasterMat: THREE.MeshPhysicalMaterial | null;
+      alabasterMat: THREE.MeshStandardMaterial | null;
       causticMat: THREE.MeshBasicMaterial | null;
       monogramMat: THREE.MeshBasicMaterial | null;
       monogramTex: THREE.CanvasTexture | null;
@@ -778,16 +778,14 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         ? createGradientLensTexture(optics.hexColor, optics.gradientBottomHex)
         : null;
 
-      const metalMat = new THREE.MeshPhysicalMaterial({
+      const metalMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(finish.metalHex),
         metalness: finish.metalness,
-        roughness: finish.roughness,
+        roughness: Math.max(0.08, finish.roughness * 0.9),
         roughnessMap: brushedTex,
         bumpMap: brushedTex,
         bumpScale: 0.004,
-        clearcoat: 0.44,
-        clearcoatRoughness: 0.14,
-        envMapIntensity: 1.85,
+        envMapIntensity: 1.9,
       });
 
       const accentMetalMat = new THREE.MeshStandardMaterial({
@@ -804,41 +802,32 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         envMapIntensity: 1.5,
       });
 
-      const earSleeveMat = new THREE.MeshPhysicalMaterial({
+      const earSleeveMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color('#19191D'),
-        roughness: 0.24,
-        metalness: 0.08,
-        clearcoat: 0.72,
-        clearcoatRoughness: 0.15,
+        roughness: 0.2,
+        metalness: 0.14,
+        envMapIntensity: 1.25,
       });
 
-      const lensMat = new THREE.MeshPhysicalMaterial({
+      const lensMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(initialGradTex ? '#FFFFFF' : optics.hexColor),
         map: initialGradTex,
-        attenuationColor: new THREE.Color(optics.attenuationHex),
-        attenuationDistance: 1.15,
-        transmission: optics.transmission * 0.28,
+        emissive: new THREE.Color(optics.specularSheenHex),
+        emissiveIntensity: Math.min(0.22, optics.iridescence * 0.25),
         transparent: true,
         opacity: optics.opacity,
-        roughness: 0.03,
-        metalness: 0.08,
-        ior: 1.52,
-        thickness: 0.26,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.02,
-        iridescence: optics.iridescence,
-        iridescenceIOR: 1.33,
-        specularColor: new THREE.Color(optics.specularSheenHex),
-        envMapIntensity: 2.55,
+        roughness: 0.04,
+        metalness: 0.16,
+        envMapIntensity: 2.35,
         side: THREE.DoubleSide,
       });
 
-      const nosePadMat = new THREE.MeshPhysicalMaterial({
+      const nosePadMat = new THREE.MeshStandardMaterial({
         color: 0xeae5db,
-        roughness: 0.3,
-        transmission: 0.35,
+        roughness: 0.28,
+        metalness: 0.04,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.68,
       });
 
       const plinthMat = new THREE.MeshStandardMaterial({
@@ -849,18 +838,13 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       });
 
       // Museum-grade Parisian Alabaster / Honed Marble material with gallery chiaroscuro falloff
-      const alabasterMat = new THREE.MeshPhysicalMaterial({
+      const alabasterMat = new THREE.MeshStandardMaterial({
         map: alabasterTex,
         bumpMap: alabasterTex,
         bumpScale: 0.012,
-        roughness: 0.58,
-        metalness: 0.015,
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.42,
-        sheen: 0.26,
-        sheenColor: new THREE.Color('#F6EFE2'),
-        sheenRoughness: 0.68,
-        envMapIntensity: 0.52,
+        roughness: 0.56,
+        metalness: 0.02,
+        envMapIntensity: 0.54,
       });
 
       const causticTex = createCausticGlowTexture(optics.hexColor, optics.vltPercent);
@@ -1619,13 +1603,11 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         }
         oldGrad?.dispose();
 
-        sceneRefs.current.lens.attenuationColor.set(optics.attenuationHex);
-        sceneRefs.current.lens.transmission = optics.transmission * 0.28;
         sceneRefs.current.lens.opacity = optics.opacity;
-        sceneRefs.current.lens.iridescence = glareSplitEnabled
-          ? Math.min(0.85, optics.iridescence + 0.22)
-          : optics.iridescence;
-        sceneRefs.current.lens.specularColor.set(optics.specularSheenHex);
+        sceneRefs.current.lens.emissive.set(optics.specularSheenHex);
+        sceneRefs.current.lens.emissiveIntensity = glareSplitEnabled
+          ? Math.min(0.28, (optics.iridescence + 0.22) * 0.26)
+          : Math.min(0.22, optics.iridescence * 0.25);
         sceneRefs.current.lens.needsUpdate = true;
       }
       if (sceneRefs.current.causticMat) {

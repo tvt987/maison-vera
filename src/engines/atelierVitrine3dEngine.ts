@@ -591,11 +591,11 @@ export class AtelierVitrine3DEngine {
   private readonly callbacks: VitrineStageCallbacks;
   private readonly calloutManager = new HoverCalloutManager();
 
-  // Lighting rig
+  // Lighting rig (zero PointLights — fast directional + hemisphere gallery setup)
   private readonly keyLight: THREE.DirectionalLight;
   private readonly rimLight: THREE.DirectionalLight;
   private readonly hemiLight: THREE.HemisphereLight;
-  private readonly nichePointLight: THREE.PointLight;
+  private readonly nicheFillLight: THREE.DirectionalLight;
   private readonly spotAccentLight: THREE.SpotLight;
   private readonly sceneFog: THREE.FogExp2;
 
@@ -881,10 +881,10 @@ export class AtelierVitrine3DEngine {
     this.hemiLight = new THREE.HemisphereLight('#F3ECE1', '#59483B', 1.05);
     this.scene.add(this.hemiLight);
 
-    this.nichePointLight = new THREE.PointLight('#FFCF94', 2.6, 12, 1.6);
-    this.nichePointLight.position.set(0, 3.25, -2.55);
+    this.nicheFillLight = new THREE.DirectionalLight('#FFCF94', 0.95);
+    this.nicheFillLight.position.set(0, 3.25, -2.55);
     if (this.runtime.renderTier === 'high-gpu') {
-      this.scene.add(this.nichePointLight);
+      this.scene.add(this.nicheFillLight);
     }
 
     this.spotAccentLight = new THREE.SpotLight('#FFE4B8', 3.4, 14, Math.PI / 4.8, 0.55, 1.3);
@@ -906,7 +906,8 @@ export class AtelierVitrine3DEngine {
     this.setLightingPreset('milan-daylight');
     this.attachPointerControls();
 
-    // 9. Start Zero-Allocation Animation Loop
+    // 9. Pre-compile shaders once & start Zero-Allocation Animation Loop
+    this.runtime.renderer.compile(this.scene, this.camera);
     this.runtime.start((dt, elapsedSec) => this.stepFrame(dt, elapsedSec));
     this.runtime.renderSingleFrame(0.016);
   }
@@ -1618,7 +1619,7 @@ export class AtelierVitrine3DEngine {
     (this.nicheGlowMat.uniforms.uLowerShadowColor.value as THREE.Color).set(p.nicheLowHex);
     this.nicheGlowMat.uniforms.uSpotlightIntensity.value = p.nicheIntensity;
     this.diffuserMat.uniforms.uIntensity.value = preset === 'evening-spotlight' ? 0.42 : 1.0;
-    this.nichePointLight.intensity = preset === 'evening-spotlight' ? 0.95 : 2.2;
+    this.nicheFillLight.intensity = preset === 'evening-spotlight' ? 0.42 : 0.95;
     this.spotAccentLight.intensity = preset === 'evening-spotlight' ? 4.8 : 3.0;
 
     this.targetEvening = p.eveningFactor;
@@ -1852,10 +1853,39 @@ export class AtelierVitrine3DEngine {
     this.isDragging = false;
   };
 
+  private modifierWheelAttached = false;
+
   private readonly onWheel = (ev: WheelEvent): void => {
     if (!(ev.ctrlKey || ev.metaKey || ev.altKey)) return;
     ev.preventDefault();
     this.userZoomScale = Math.max(0.68, Math.min(1.42, this.userZoomScale + ev.deltaY * 0.00055));
+  };
+
+  private setModifierWheel(active: boolean): void {
+    if (active === this.modifierWheelAttached) return;
+    this.modifierWheelAttached = active;
+    const dom = this.runtime.renderer.domElement;
+    if (active) {
+      dom.addEventListener('wheel', this.onWheel, { passive: false });
+    } else {
+      dom.removeEventListener('wheel', this.onWheel);
+    }
+  }
+
+  private readonly onKeyDownModifier = (ev: KeyboardEvent): void => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+      this.setModifierWheel(true);
+    }
+  };
+
+  private readonly onKeyUpModifier = (ev: KeyboardEvent): void => {
+    if (!(ev.ctrlKey || ev.metaKey || ev.altKey)) {
+      this.setModifierWheel(false);
+    }
+  };
+
+  private readonly onWindowBlurModifier = (): void => {
+    this.setModifierWheel(false);
   };
 
   private attachPointerControls(): void {
@@ -1866,7 +1896,11 @@ export class AtelierVitrine3DEngine {
     dom.addEventListener('pointermove', this.onPointerMove);
     dom.addEventListener('pointerup', this.onPointerUp);
     dom.addEventListener('pointercancel', this.onPointerUp);
-    dom.addEventListener('wheel', this.onWheel, { passive: false });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.onKeyDownModifier);
+      window.addEventListener('keyup', this.onKeyUpModifier);
+      window.addEventListener('blur', this.onWindowBlurModifier);
+    }
   }
 
   public dispose(): void {
@@ -1875,7 +1909,12 @@ export class AtelierVitrine3DEngine {
     dom.removeEventListener('pointermove', this.onPointerMove);
     dom.removeEventListener('pointerup', this.onPointerUp);
     dom.removeEventListener('pointercancel', this.onPointerUp);
-    dom.removeEventListener('wheel', this.onWheel);
+    this.setModifierWheel(false);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.onKeyDownModifier);
+      window.removeEventListener('keyup', this.onKeyUpModifier);
+      window.removeEventListener('blur', this.onWindowBlurModifier);
+    }
 
     this.monogramTex?.dispose();
     this.monogramTex = null;

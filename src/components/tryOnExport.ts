@@ -113,7 +113,7 @@ export function renderEditorialTryOnPortraitCanvas(
     ctx.restore();
   }
 
-  // Draw live 3D WebGL stage canvas (preserveDrawingBuffer: true)
+  // Draw live 3D WebGL stage canvas (preserveDrawingBuffer stays false for GPU swapchain speed)
   if (
     payload.webglCanvas &&
     payload.webglCanvas.width > 0 &&

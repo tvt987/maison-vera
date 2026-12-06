@@ -586,13 +586,26 @@ export class StudioStageRuntime {
   }
 
   private readonly handleScrollBurst = (): void => {
-    this.scrollingUntilMs = performance.now() + 120;
+    this.scrollingUntilMs = performance.now() + 240;
   };
+
+  private cancelPendingSchedule(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.paceTimerId !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.paceTimerId);
+      this.paceTimerId = null;
+    }
+  }
 
   private readonly handleVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
     this.isDocumentHidden = document.hidden;
-    if (!this.isDocumentHidden && this.isInViewport && this.frameCallback && this.rafId === null) {
+    if (this.isDocumentHidden) {
+      this.cancelPendingSchedule();
+    } else if (this.isInViewport && this.frameCallback && this.rafId === null) {
       this.lastTimestampMs = performance.now();
       this.scheduleNextFrame();
     }
@@ -621,7 +634,9 @@ export class StudioStageRuntime {
           const entry = entries[0];
           if (!entry) return;
           this.isInViewport = entry.isIntersecting;
-          if (this.isInViewport && !this.isDocumentHidden && this.frameCallback && this.rafId === null) {
+          if (!this.isInViewport) {
+            this.cancelPendingSchedule();
+          } else if (!this.isDocumentHidden && this.frameCallback && this.rafId === null) {
             this.lastTimestampMs = performance.now();
             this.scheduleNextFrame();
           }
@@ -667,7 +682,7 @@ export class StudioStageRuntime {
       const glCtx = this.renderer.getContext();
       if (typeof WebGL2RenderingContext !== 'undefined' && glCtx instanceof WebGL2RenderingContext) {
         const waitStatus = glCtx.clientWaitSync(this.activeFence, 0, 0);
-        const expired = nowMs - this.fenceIssuedAtMs > 160;
+        const expired = nowMs - this.fenceIssuedAtMs > 180;
         if (waitStatus === glCtx.TIMEOUT_EXPIRED && !expired) {
           this.scheduleNextFrame();
           return;
@@ -728,6 +743,7 @@ export class StudioStageRuntime {
     if (typeof WebGL2RenderingContext !== 'undefined' && _glF instanceof WebGL2RenderingContext) {
       this.activeFence = _glF.fenceSync(_glF.SYNC_GPU_COMMANDS_COMPLETE, 0);
       this.fenceIssuedAtMs = nowMs;
+      _glF.flush();
     }
     this.lastRenderMs = performance.now();
 
