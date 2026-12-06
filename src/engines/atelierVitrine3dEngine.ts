@@ -1817,6 +1817,8 @@ export class AtelierVitrine3DEngine {
     this.runtime.renderer.domElement.setPointerCapture?.(ev.pointerId);
   };
 
+  private lastHoverRaycastMs = 0;
+
   private readonly onPointerMove = (ev: PointerEvent): void => {
     if (this.isDragging) {
       const dx = ev.clientX - this.lastPointerX;
@@ -1833,6 +1835,9 @@ export class AtelierVitrine3DEngine {
       return;
     }
 
+    const _nowH = performance.now();
+    if (_nowH - this.lastHoverRaycastMs < 45) return;
+    this.lastHoverRaycastMs = _nowH;
     const part = this.raycastPartAtClientXY(ev.clientX, ev.clientY);
     if (part !== this.hoveredPart) {
       this.hoveredPart = part;
@@ -1893,7 +1898,7 @@ export class AtelierVitrine3DEngine {
     dom.style.cursor = 'grab';
     dom.style.touchAction = 'pan-y';
     dom.addEventListener('pointerdown', this.onPointerDown);
-    dom.addEventListener('pointermove', this.onPointerMove);
+    dom.addEventListener('pointermove', this.onPointerMove, { passive: true });
     dom.addEventListener('pointerup', this.onPointerUp);
     dom.addEventListener('pointercancel', this.onPointerUp);
     if (typeof window !== 'undefined') {
