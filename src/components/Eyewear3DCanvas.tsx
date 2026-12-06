@@ -719,7 +719,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       const width = container.clientWidth || 640;
       const height = container.clientHeight || 520;
       targetRef.current.aspect = width / Math.max(1, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = LIGHTING_MOODS[config.lightingMood].exposure;
