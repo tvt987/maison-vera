@@ -1,4 +1,6 @@
+import { DEFAULT_ATELIER_CONFIG, formatSerialCode } from './atelierDefaults';
 import { convertFromUsd, formatMoney } from './currency';
+export { DEFAULT_ATELIER_CONFIG, formatSerialCode };
 import { computeBrewsterAngleDeg, getGlareEnvironment } from './glareOpticsEngine';
 import { REFRACTIVE_INDEX_SPECS, TITANIUM_RIM_DEPTH_MM } from './prescriptionOpticalEngine';
 import type { Currency, Locale } from '../types/commerce';
@@ -356,29 +358,6 @@ export const ATELIER_PART_SPECS: Readonly<Record<AtelierPartId, AtelierPartCraft
     linkedTab: 'configurator',
     massSharePct: 6,
   },
-};
-
-export const DEFAULT_ATELIER_CONFIG: AtelierEditionConfig = {
-  frameMaterialId: 'japanese-titanium',
-  lensOpticId: 'zeiss-polarized',
-  uvIndex: 6,
-  analyzerAngleDeg: 90,
-  glareEnvironmentId: 'mediterranean-ocean',
-  engravingStyle: 'micro-laser',
-  monogramText: 'T.V.T',
-  bridgeMm: 20,
-  lensWidthMm: 51,
-  templeLengthMm: 145,
-  pdMm: 64,
-  vertexDistanceMm: 12,
-  odSphereD: -2.5,
-  odCylD: -0.5,
-  odAxisDeg: 175,
-  osSphereD: -2.25,
-  osCylD: -0.25,
-  osAxisDeg: 10,
-  refractiveIndexId: 'high-167',
-  selectedSerialNumber: 8,
 };
 
 export function getFrameMaterialSpec(id: AtelierFrameMaterialId): AtelierFrameMaterialSpec {
@@ -766,11 +745,6 @@ export function computeBespokeBomAndWeight(config: AtelierEditionConfig): Bespok
     sanitizedMonogram,
     blueprintCode,
   };
-}
-
-export function formatSerialCode(serialNumber: number): string {
-  const n = Math.round(clamp(serialNumber, 1, 50));
-  return `MV-MIL-${String(n).padStart(2, '0')}/50`;
 }
 
 export const INITIAL_RESERVED_SERIALS: readonly {

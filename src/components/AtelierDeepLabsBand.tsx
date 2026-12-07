@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useDeferredValue, useMemo } from 'react';
 import { Award, Check, Columns3, Eye, Ruler, ShieldCheck } from 'lucide-react';
 import {
   computeAnthropometricRxPhysics,
@@ -43,13 +43,23 @@ export const AtelierDeepLabsBand: React.FC<AtelierDeepLabsBandProps> = ({
   onCameraModeChange,
   onOpenCertificate,
 }) => {
-  const rx = computeAnthropometricRxPhysics(config);
-  const bom = computeBespokeBomAndWeight(config);
-  const spectrum = computeLensOpticalSpectrum(
-    config.lensOpticId,
-    config.uvIndex,
-    config.analyzerAngleDeg,
-    config.glareEnvironmentId
+  const deferredConfig = useDeferredValue(config);
+  const rx = useMemo(() => computeAnthropometricRxPhysics(deferredConfig), [deferredConfig]);
+  const bom = useMemo(() => computeBespokeBomAndWeight(deferredConfig), [deferredConfig]);
+  const spectrum = useMemo(
+    () =>
+      computeLensOpticalSpectrum(
+        deferredConfig.lensOpticId,
+        deferredConfig.uvIndex,
+        deferredConfig.analyzerAngleDeg,
+        deferredConfig.glareEnvironmentId
+      ),
+    [
+      deferredConfig.lensOpticId,
+      deferredConfig.uvIndex,
+      deferredConfig.analyzerAngleDeg,
+      deferredConfig.glareEnvironmentId,
+    ]
   );
 
   const lightestMass = Math.min(...comparisonSlots.map((s) => s.totalMassGrams));

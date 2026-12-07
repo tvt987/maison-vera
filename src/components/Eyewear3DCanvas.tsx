@@ -1,6 +1,7 @@
-import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { CameraOff, RotateCcw, Sparkles } from 'lucide-react';
+import { detectRenderTier } from '../graphics/studioStageRuntime';
 import { HERO_FRAME_FINISHES } from '../data/catalog';
 import { FOIL_BY_ID } from '../engines/monogramEngine';
 import {
@@ -716,10 +717,11 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         return;
       }
 
+      const tierProfile = detectRenderTier(renderer.getContext());
       const width = container.clientWidth || 640;
       const height = container.clientHeight || 520;
       targetRef.current.aspect = width / Math.max(1, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, tierProfile.maxDpr));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = LIGHTING_MOODS[config.lightingMood].exposure;
@@ -1249,6 +1251,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
 
       let rafId = 0;
       let isVisible = true;
+      let isModalPaused = false;
       let isLoopActive = false;
       let lastFrameMs = performance.now();
       let elapsedSec = 0;
@@ -1269,7 +1272,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       };
 
       const startLoop = () => {
-        if (isLoopActive || !isVisible || document.hidden || pausedRef.current) return;
+        if (isLoopActive || !isVisible || document.hidden || pausedRef.current || isModalPaused) return;
         isLoopActive = true;
         lastFrameMs = performance.now();
         fpsMeter.reset(lastFrameMs);
@@ -1277,10 +1280,10 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       };
 
       const syncLoop = () => {
-        if (isVisible && !document.hidden && !pausedRef.current) {
+        if (isVisible && !document.hidden && !pausedRef.current && !isModalPaused) {
           startLoop();
         } else {
-          stopLoop(pausedRef.current ? 'PAUSED' : 'IDLE · 0 GPU');
+          stopLoop(pausedRef.current || isModalPaused ? 'PAUSED' : 'IDLE · 0 GPU');
         }
       };
       syncLoopRef.current = syncLoop;
@@ -1297,6 +1300,10 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       const onVisibilityChange = () => {
         syncLoop();
       };
+      const onModalPause = (ev: Event) => {
+        isModalPaused = Boolean((ev as CustomEvent<{ paused?: boolean }>).detail?.paused);
+        syncLoop();
+      };
       const onReducedMotionChange = (e: MediaQueryListEvent) => {
         reducedMotion = e.matches;
       };
@@ -1304,12 +1311,13 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         targetRef.current.autoOrbit = !targetRef.current.autoOrbit;
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
+      window.addEventListener('tvt:pause-bg-webgl', onModalPause);
       motionQuery?.addEventListener('change', onReducedMotionChange);
       window.addEventListener('maisonvera:toggle-play', onTogglePlay);
 
       const animate = (nowMs: number) => {
-        if (!isVisible || document.hidden || pausedRef.current) {
-          stopLoop(pausedRef.current ? 'PAUSED' : 'IDLE · 0 GPU');
+        if (!isVisible || document.hidden || pausedRef.current || isModalPaused) {
+          stopLoop(pausedRef.current || isModalPaused ? 'PAUSED' : 'IDLE · 0 GPU');
           return;
         }
 
@@ -1477,6 +1485,7 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
         observer.disconnect();
         resizeObserver.disconnect();
         document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('tvt:pause-bg-webgl', onModalPause);
         motionQuery?.removeEventListener('change', onReducedMotionChange);
         window.removeEventListener('maisonvera:toggle-play', onTogglePlay);
         dom.removeEventListener('pointerdown', onPointerDown);
@@ -1792,9 +1801,21 @@ export const Eyewear3DCanvas = React.forwardRef<Eyewear3DCanvasHandle, Eyewear3D
       onGlareSplitPercentChange?.(pct);
     };
 
-    const liveOptics = resolveTryOnLensMaterialState(config.lensMode, config.uvIndex);
-    const glareShield = computePolarizedGlareShield(glareAngleDeg, glareSplitEnabled);
-    const unpolarizedGlare = computePolarizedGlareShield(glareAngleDeg, false);
+    const deferredLensMode = useDeferredValue(config.lensMode);
+    const deferredUvIndex = useDeferredValue(config.uvIndex);
+    const deferredGlareAngleDeg = useDeferredValue(glareAngleDeg);
+    const liveOptics = useMemo(
+      () => resolveTryOnLensMaterialState(deferredLensMode, deferredUvIndex),
+      [deferredLensMode, deferredUvIndex]
+    );
+    const glareShield = useMemo(
+      () => computePolarizedGlareShield(deferredGlareAngleDeg, glareSplitEnabled),
+      [deferredGlareAngleDeg, glareSplitEnabled]
+    );
+    const unpolarizedGlare = useMemo(
+      () => computePolarizedGlareShield(deferredGlareAngleDeg, false),
+      [deferredGlareAngleDeg]
+    );
 
     if (webglFailed) {
       const finish =

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -134,18 +134,28 @@ export const AtelierInspectorRail: React.FC<AtelierInspectorRailProps> = ({
   onCollapse,
 }) => {
   const [reservingBusy, setReservingBusy] = useState(false);
+  const deferredConfig = useDeferredValue(config);
 
-  const bom = computeBespokeBomAndWeight(config);
-  const rx = computeAnthropometricRxPhysics(config);
-  const spectrum = computeLensOpticalSpectrum(
-    config.lensOpticId,
-    config.uvIndex,
-    config.analyzerAngleDeg,
-    config.glareEnvironmentId
+  const bom = useMemo(() => computeBespokeBomAndWeight(deferredConfig), [deferredConfig]);
+  const rx = useMemo(() => computeAnthropometricRxPhysics(deferredConfig), [deferredConfig]);
+  const spectrum = useMemo(
+    () =>
+      computeLensOpticalSpectrum(
+        deferredConfig.lensOpticId,
+        deferredConfig.uvIndex,
+        deferredConfig.analyzerAngleDeg,
+        deferredConfig.glareEnvironmentId
+      ),
+    [
+      deferredConfig.lensOpticId,
+      deferredConfig.uvIndex,
+      deferredConfig.analyzerAngleDeg,
+      deferredConfig.glareEnvironmentId,
+    ]
   );
   const partSpec = ATELIER_PART_SPECS[selectedPart];
-  const serialCode = formatSerialCode(config.selectedSerialNumber);
-  const selectedVaultSlot = editionSlots.find((s) => s.serialNumber === config.selectedSerialNumber);
+  const serialCode = formatSerialCode(deferredConfig.selectedSerialNumber);
+  const selectedVaultSlot = editionSlots.find((s) => s.serialNumber === deferredConfig.selectedSerialNumber);
 
   const handleReserveAction = (serial: number, contendingBuyer = false) => {
     setReservingBusy(true);

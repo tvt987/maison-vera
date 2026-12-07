@@ -44,6 +44,18 @@ import {
   type OpticianDirectorState,
   type OpticianPhaseId,
 } from './atelierOpticianDirector';
+import {
+  cancelGuidedTour,
+  createGuidedTourState,
+  evaluateGuidedTourPoseInto,
+  getGuidedTourStop,
+  jumpGuidedTourStop,
+  startGuidedTour,
+  stepGuidedTour,
+  type GuidedTourCancelReason,
+  type GuidedTourState,
+  type TourCameraPose,
+} from './atelierGuidedTour';
 import type {
   AtelierCameraMode,
   AtelierEditionConfig,
@@ -58,6 +70,9 @@ export interface VitrineStageCallbacks {
   readonly onProjectedPins?: (pins: ProjectedCalloutPin[]) => void;
   readonly onMetricsUpdate?: (metrics: TvtStageMetrics) => void;
   readonly onOpticianPhaseChange?: (phase: OpticianPhaseId, autoCycle: boolean) => void;
+  readonly onTourStateChange?: (state: GuidedTourState) => void;
+  readonly onTourStopReached?: (stopIndex: number) => void;
+  readonly onLightingSync?: (preset: AtelierLightingPreset) => void;
 }
 
 export interface VitrineCameraPresetSpec {
@@ -690,6 +705,12 @@ export class AtelierVitrine3DEngine {
   // Wave 18 Living World: Parisian Master Optician & Activity Director
   private readonly livingOptician: LivingOpticianActorsRig;
   private opticianDirector: OpticianDirectorState = createOpticianDirectorState('pd-fitting', true);
+  // Wave 19F: 4-Stop Guided Cinematic Camera Tour (C2 Smoothstep)
+  private tourState: GuidedTourState = createGuidedTourState({
+    position: VITRINE_CAMERA_PRESETS.hero.position,
+    target: VITRINE_CAMERA_PRESETS.hero.target,
+    fov: VITRINE_CAMERA_PRESETS.hero.fov,
+  });
   private currentPdMm = 64;
   private baseGlareCutRatio = 0.994;
   private baseLensOpacity = 0.78;
@@ -736,7 +757,7 @@ export class AtelierVitrine3DEngine {
       hasRaycast: true,
       enablePostBloomOnHighGpu: true,
       bloomOptions: { strength: 0.22, radius: 0.42, threshold: 1.08, resolutionScale: 0.5 },
-      swiftshaderMinFrameIntervalMs: 260,
+      swiftshaderMinFrameIntervalMs: 175,
       swiftshaderMaxDpr: 0.85,
       preserveDrawingBuffer: false,
     });
@@ -889,8 +910,8 @@ export class AtelierVitrine3DEngine {
       })
     );
 
-    // 5. Architectural Lighting Rig (Shadows enabled!)
-    const shadowSize = this.runtime.tierProfile.shadowMapSize;
+    // 5. Architectural Lighting Rig (Shadows enabled & clamped <= 1024 discrete / 512 SwiftShader!)
+    const shadowSize = Math.min(1024, this.runtime.tierProfile.shadowMapSize);
     this.keyLight = new THREE.DirectionalLight('#FFF6E8', 2.95);
     this.keyLight.position.set(3.6, 5.8, 4.2);
     this.keyLight.castShadow = true;
@@ -1620,7 +1641,75 @@ export class AtelierVitrine3DEngine {
     this.innerBezelMat.color.set(bezelHex);
   }
 
+  private captureCurrentCameraPose(): TourCameraPose {
+    return {
+      position: [this.camera.position.x, this.camera.position.y, this.camera.position.z],
+      target: [this.currentLookAt.x, this.currentLookAt.y, this.currentLookAt.z],
+      fov: this.camera.fov,
+    };
+  }
+
+  private syncTourStopChoreography(stopIndex: number): void {
+    const stop = getGuidedTourStop(stopIndex);
+    this.targetExploded = 0;
+    this.targetPolarizerRig = 0;
+    this.opticianDirector = selectOpticianPhase(this.opticianDirector, stop.opticianPhase, true);
+    this.callbacks.onOpticianPhaseChange?.(stop.opticianPhase, false);
+    if (this.activeLighting !== stop.lightingPreset) {
+      this.setLightingPreset(stop.lightingPreset);
+      this.callbacks.onLightingSync?.(stop.lightingPreset);
+    }
+    this.callbacks.onTourStopReached?.(stopIndex);
+  }
+
+  public startGuidedTour(initialStopIndex = 0): void {
+    const origin = this.captureCurrentCameraPose();
+    this.tourState = startGuidedTour(origin, initialStopIndex);
+    this.userOrbitAzimuth = 0;
+    this.userOrbitElevation = 0;
+    this.userZoomScale = 1.0;
+    this.syncTourStopChoreography(this.tourState.stopIndex);
+    this.callbacks.onTourStateChange?.(this.tourState);
+    this.runtime.invalidateShadows();
+  }
+
+  public jumpGuidedTourStop(stopIndex: number): void {
+    const origin = this.captureCurrentCameraPose();
+    this.tourState = jumpGuidedTourStop(this.tourState, origin, stopIndex);
+    this.userOrbitAzimuth = 0;
+    this.userOrbitElevation = 0;
+    this.userZoomScale = 1.0;
+    this.syncTourStopChoreography(this.tourState.stopIndex);
+    this.callbacks.onTourStateChange?.(this.tourState);
+    this.runtime.invalidateShadows();
+  }
+
+  public stopGuidedTour(reason: GuidedTourCancelReason = 'user-toggle'): void {
+    if (!this.tourState.active) return;
+    // Hand off seamlessly from current live camera position/target so manual orbit never snaps!
+    this.targetCamPos.copy(this.camera.position);
+    this.targetLookAt.copy(this.currentLookAt);
+    this.targetFov = this.camera.fov;
+    this.userOrbitAzimuth = 0;
+    this.userOrbitElevation = 0;
+    this.userZoomScale = 1.0;
+    this.tourState = cancelGuidedTour(this.tourState, reason);
+    this.callbacks.onTourStateChange?.(this.tourState);
+  }
+
+  public isGuidedTourActive(): boolean {
+    return this.tourState.active;
+  }
+
+  public getGuidedTourState(): GuidedTourState {
+    return this.tourState;
+  }
+
   public setCameraMode(mode: AtelierCameraMode): void {
+    if (this.tourState.active) {
+      this.tourState = cancelGuidedTour(this.tourState, 'camera-preset');
+      this.callbacks.onTourStateChange?.(this.tourState);
+    }
     this.activeCameraMode = mode;
     const preset = VITRINE_CAMERA_PRESETS[mode];
     this.targetCamPos.set(...preset.position);
@@ -1643,7 +1732,11 @@ export class AtelierVitrine3DEngine {
   public setLightingPreset(preset: AtelierLightingPreset): void {
     this.activeLighting = preset;
     const p = LIGHTING_PRESETS[preset];
-    this.scene.background = new THREE.Color(p.bgHex);
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.set(p.bgHex);
+    } else {
+      this.scene.background = new THREE.Color(p.bgHex);
+    }
     this.sceneFog.color.set(p.fogHex);
     this.scene.environmentIntensity = p.envIntensity;
     this.runtime.renderer.toneMappingExposure = p.exposure;
@@ -1699,6 +1792,10 @@ export class AtelierVitrine3DEngine {
   }
 
   public resetView(): void {
+    if (this.tourState.active) {
+      this.tourState = cancelGuidedTour(this.tourState, 'reset');
+      this.callbacks.onTourStateChange?.(this.tourState);
+    }
     this.setCameraMode(this.activeCameraMode);
   }
 
@@ -1742,28 +1839,59 @@ export class AtelierVitrine3DEngine {
     this.eyewearRoot.rotation.y = Math.sin(elapsedSec * 0.48) * swayAmp;
     this.eyewearRoot.position.y = 1.24 + Math.sin(elapsedSec * 0.85) * 0.012 + ex * 0.12;
 
-    // 2. Smoothly damped Orbit Camera with User Drag & Zoom Offset
-    s.vec3A.copy(this.targetCamPos).sub(this.targetLookAt);
-    const radius = Math.max(1.35, s.vec3A.length() * this.userZoomScale);
-    const baseTheta = Math.atan2(s.vec3A.x, s.vec3A.z);
-    const basePhi = Math.acos(Math.max(-0.98, Math.min(0.98, s.vec3A.y / Math.max(s.vec3A.length(), 1e-4))));
+    // 2. Smoothly damped Orbit Camera OR Wave 19F 4-Stop Guided Cinematic Camera Tour (Zero Allocation!)
+    if (this.tourState.active) {
+      const prevStopIndex = this.tourState.stopIndex;
+      const prevSegment = this.tourState.segment;
+      let remainingDt = dt;
+      while (remainingDt > 1e-6) {
+        const step = Math.min(0.05, remainingDt);
+        this.tourState = stepGuidedTour(this.tourState, step);
+        remainingDt -= step;
+      }
 
-    const theta = baseTheta + this.userOrbitAzimuth;
-    const phi = Math.max(0.32, Math.min(1.48, basePhi + this.userOrbitElevation));
+      if (this.tourState.stopIndex !== prevStopIndex) {
+        this.syncTourStopChoreography(this.tourState.stopIndex);
+        this.callbacks.onTourStateChange?.(this.tourState);
+      } else if (this.tourState.segment !== prevSegment) {
+        this.callbacks.onTourStateChange?.(this.tourState);
+      }
 
-    s.vec3B.set(
-      this.targetLookAt.x + radius * Math.sin(phi) * Math.sin(theta),
-      this.targetLookAt.y + radius * Math.cos(phi),
-      this.targetLookAt.z + radius * Math.sin(phi) * Math.cos(theta)
-    );
+      const tourFov = evaluateGuidedTourPoseInto(this.tourState, s.vec3A, s.vec3B);
+      this.camera.position.copy(s.vec3A);
+      this.currentLookAt.copy(s.vec3B);
+      this.targetCamPos.copy(s.vec3A);
+      this.targetLookAt.copy(s.vec3B);
+      this.targetFov = tourFov;
+      this.camera.lookAt(this.currentLookAt);
 
-    dampVector3(this.camera.position, s.vec3B, 6.2, dt);
-    dampVector3(this.currentLookAt, this.targetLookAt, 6.8, dt);
-    this.camera.lookAt(this.currentLookAt);
+      if (Math.abs(this.camera.fov - tourFov) > 0.05) {
+        this.camera.fov = tourFov;
+        this.camera.updateProjectionMatrix();
+      }
+    } else {
+      s.vec3A.copy(this.targetCamPos).sub(this.targetLookAt);
+      const radius = Math.max(1.35, s.vec3A.length() * this.userZoomScale);
+      const baseTheta = Math.atan2(s.vec3A.x, s.vec3A.z);
+      const basePhi = Math.acos(Math.max(-0.98, Math.min(0.98, s.vec3A.y / Math.max(s.vec3A.length(), 1e-4))));
 
-    if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
-      this.camera.fov = dampValue(this.camera.fov, this.targetFov, 6.0, dt);
-      this.camera.updateProjectionMatrix();
+      const theta = baseTheta + this.userOrbitAzimuth;
+      const phi = Math.max(0.32, Math.min(1.48, basePhi + this.userOrbitElevation));
+
+      s.vec3B.set(
+        this.targetLookAt.x + radius * Math.sin(phi) * Math.sin(theta),
+        this.targetLookAt.y + radius * Math.cos(phi),
+        this.targetLookAt.z + radius * Math.sin(phi) * Math.cos(theta)
+      );
+
+      dampVector3(this.camera.position, s.vec3B, 6.2, dt);
+      dampVector3(this.currentLookAt, this.targetLookAt, 6.8, dt);
+      this.camera.lookAt(this.currentLookAt);
+
+      if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
+        this.camera.fov = dampValue(this.camera.fov, this.targetFov, 6.0, dt);
+        this.camera.updateProjectionMatrix();
+      }
     }
 
     // 3. Update Wave 18 Living Parisian Master Optician Choreography (Zero Allocation)
@@ -1929,6 +2057,10 @@ export class AtelierVitrine3DEngine {
       this.lastPointerY = ev.clientY;
       this.dragMovedPx += Math.hypot(dx, dy);
 
+      if (this.tourState.active && this.dragMovedPx >= 4) {
+        this.stopGuidedTour('manual-drag');
+      }
+
       this.userOrbitAzimuth -= dx * 0.0065;
       this.userOrbitElevation = Math.max(
         -0.55,
@@ -1965,6 +2097,9 @@ export class AtelierVitrine3DEngine {
   private readonly onWheel = (ev: WheelEvent): void => {
     if (!(ev.ctrlKey || ev.metaKey || ev.altKey)) return;
     ev.preventDefault();
+    if (this.tourState.active) {
+      this.stopGuidedTour('manual-wheel');
+    }
     this.userZoomScale = Math.max(0.68, Math.min(1.42, this.userZoomScale + ev.deltaY * 0.00055));
   };
 

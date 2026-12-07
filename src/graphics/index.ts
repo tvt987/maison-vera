@@ -78,7 +78,7 @@ export {
   dampFactor,
   dampValue,
   dampVector3,
-  createHalfResBloomPipeline,
+  createHalfResBloomPipelineAsync,
   inspectSceneTelemetry,
   publishStageMetrics,
   publishNon3DStageMetrics,

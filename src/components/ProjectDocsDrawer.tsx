@@ -54,10 +54,25 @@ export const PROJECT_DOCS: readonly ProjectDocEntry[] = [
 
 export interface ProjectDocsDrawerProps {
   readonly locale?: Locale;
+  readonly open?: boolean;
+  readonly onClose?: () => void;
 }
 
-export const ProjectDocsDrawer: React.FC<ProjectDocsDrawerProps> = ({ locale = 'en' }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
+export const ProjectDocsDrawer: React.FC<ProjectDocsDrawerProps> = ({
+  locale = 'en',
+  open,
+  onClose,
+}) => {
+  const isControlled = typeof open === 'boolean';
+  const [internalOpen, setInternalOpen] = useState<boolean>(false);
+  const isOpen = isControlled ? open : internalOpen;
+  const closeDrawer = useCallback(() => {
+    if (isControlled) {
+      onClose?.();
+    } else {
+      setInternalOpen(false);
+    }
+  }, [isControlled, onClose]);
   const [activeTabIdx, setActiveTabIdx] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
   const wasOpenedRef = useRef<boolean>(false);
@@ -94,12 +109,12 @@ export const ProjectDocsDrawer: React.FC<ProjectDocsDrawerProps> = ({ locale = '
     if (!isOpen || typeof window === 'undefined') return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
-        setIsOpen(false);
+        closeDrawer();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
+  }, [isOpen, closeDrawer]);
 
   useEffect(() => {
     setCopied(false);
@@ -129,10 +144,10 @@ export const ProjectDocsDrawer: React.FC<ProjectDocsDrawerProps> = ({ locale = '
     isOpen && typeof document !== 'undefined'
       ? createPortal(
           <div
-            className="fixed inset-0 z-[110] flex justify-end bg-black/75 backdrop-blur-[2px]"
+            className="fixed inset-0 z-[110] flex justify-end bg-black/82"
             onClick={(ev) => {
               if (ev.target === ev.currentTarget) {
-                setIsOpen(false);
+                closeDrawer();
               }
             }}
           >
@@ -177,7 +192,7 @@ export const ProjectDocsDrawer: React.FC<ProjectDocsDrawerProps> = ({ locale = '
                   <button
                     type="button"
                     data-testid="project-docs-close-btn"
-                    onClick={() => setIsOpen(false)}
+                    onClick={closeDrawer}
                     aria-label="Close documentation reader"
                     className="inline-flex items-center gap-1 border border-white/20 bg-[#211C17] px-2.5 py-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.12em] text-[#E6DFD3] transition-colors hover:border-[#E5C98E] hover:text-[#FAF7F2]"
                   >
@@ -261,12 +276,16 @@ export const ProjectDocsDrawer: React.FC<ProjectDocsDrawerProps> = ({ locale = '
         )
       : null;
 
+  if (isControlled) {
+    return <>{modalContent}</>;
+  }
+
   return (
     <>
       <button
         type="button"
         data-testid="project-docs-launcher"
-        onClick={() => setIsOpen(true)}
+        onClick={() => setInternalOpen(true)}
         className="inline-flex shrink-0 items-center gap-1 border border-[#E5C98E]/70 bg-[#251E15] px-2 py-1 font-mono-tech text-[9.5px] uppercase tracking-[0.1em] text-[#F5DCAA] transition-colors hover:bg-[#E5C98E] hover:text-[#12100E]"
         title={
           locale === 'en'

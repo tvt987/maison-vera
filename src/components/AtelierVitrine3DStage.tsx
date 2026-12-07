@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Camera,
+  Compass,
   Crosshair,
   Eye,
   Layers,
@@ -13,7 +14,10 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { atelierAudio } from '../engines/atelierAudio';
 import { AtelierVitrine3DEngine } from '../engines/atelierVitrine3dEngine';
 import {
   ATELIER_PART_SPECS,
@@ -24,7 +28,13 @@ import {
   getLensOpticSpec,
 } from '../engines/atelierBespokeEngine';
 import {
+  ATELIER_TOUR_STOPS,
+  getGuidedTourStop,
+  type GuidedTourState,
+} from '../engines/atelierGuidedTour';
+import {
   getOpticianPhaseSpec,
+  OPTICIAN_PHASE_ORDER,
   OPTICIAN_PHASES,
   type OpticianPhaseId,
 } from '../engines/atelierOpticianDirector';
@@ -86,18 +96,33 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
   const [metrics, setMetrics] = useState<TvtStageMetrics | null>(null);
   const [opticianPhase, setOpticianPhase] = useState<OpticianPhaseId>('pd-fitting');
   const [autoCycle, setAutoCycle] = useState<boolean>(true);
+  const [tourActive, setTourActive] = useState<boolean>(false);
+  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
 
-  const bom = computeBespokeBomAndWeight(config);
-  const spectrum = computeLensOpticalSpectrum(
-    config.lensOpticId,
-    config.uvIndex,
-    config.analyzerAngleDeg,
-    config.glareEnvironmentId
+  const deferredConfig = useDeferredValue(config);
+
+  const bom = useMemo(() => computeBespokeBomAndWeight(deferredConfig), [deferredConfig]);
+  const spectrum = useMemo(
+    () =>
+      computeLensOpticalSpectrum(
+        deferredConfig.lensOpticId,
+        deferredConfig.uvIndex,
+        deferredConfig.analyzerAngleDeg,
+        deferredConfig.glareEnvironmentId
+      ),
+    [
+      deferredConfig.lensOpticId,
+      deferredConfig.uvIndex,
+      deferredConfig.analyzerAngleDeg,
+      deferredConfig.glareEnvironmentId,
+    ]
   );
-  const activeMat = getFrameMaterialSpec(config.frameMaterialId);
-  const activeLens = getLensOpticSpec(config.lensOpticId);
+  const activeMat = getFrameMaterialSpec(deferredConfig.frameMaterialId);
+  const activeLens = getLensOpticSpec(deferredConfig.lensOpticId);
   const activePartSpec = ATELIER_PART_SPECS[hoveredPart ?? selectedPart];
   const activePhaseSpec = getOpticianPhaseSpec(opticianPhase);
+  const activeTourStop = getGuidedTourStop(tourStopIndex);
 
   // Mount persistent WebGL2 Three.js Vitrine Engine ONCE (never unmounts on tab switch!)
   useEffect(() => {
@@ -110,6 +135,11 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
         onPartHover?.(part);
       },
       onPartSelect: (part) => {
+        if (part === 'lens-left' || part === 'lens-right') {
+          atelierAudio.playLensCrystalShimmer();
+        } else {
+          atelierAudio.playTitaniumHingeClick();
+        }
         onPartSelect(part);
       },
       onProjectedPins: (nextPins) => {
@@ -121,6 +151,17 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
       onOpticianPhaseChange: (phase, nextAuto) => {
         setOpticianPhase(phase);
         setAutoCycle(nextAuto);
+        atelierAudio.playPhaseChime(OPTICIAN_PHASE_ORDER.indexOf(phase));
+      },
+      onTourStateChange: (state: GuidedTourState) => {
+        setTourActive(state.active);
+        setTourStopIndex(state.stopIndex);
+      },
+      onTourStopReached: (stopIdx: number) => {
+        atelierAudio.playTourStopChime(stopIdx);
+      },
+      onLightingSync: (preset: AtelierLightingPreset) => {
+        onLightingPresetChange(preset);
       },
     });
     engineRef.current = engine;
@@ -128,14 +169,15 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
     return () => {
       engine.dispose();
       engineRef.current = null;
+      atelierAudio.dispose();
     };
     // Intentionally mount engine once for persistent zero-unmount WebGL lifecycle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    engineRef.current?.updateConfig(config);
-  }, [config]);
+    engineRef.current?.updateConfig(deferredConfig);
+  }, [deferredConfig]);
 
   useEffect(() => {
     engineRef.current?.setCameraMode(cameraMode);
@@ -161,14 +203,45 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
     setOpticianPhase(phase);
     setAutoCycle(false);
     engineRef.current?.setOpticianPhase(phase, true);
+    atelierAudio.playPhaseChime(OPTICIAN_PHASE_ORDER.indexOf(phase));
   };
 
   const handleToggleAutoCycle = () => {
     setAutoCycle((prev) => {
       const next = !prev;
       engineRef.current?.setOpticianAutoCycle(next);
+      atelierAudio.playTitaniumHingeClick();
       return next;
     });
+  };
+
+  const handleToggleGuidedTour = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (tourActive) {
+      engine.stopGuidedTour('user-toggle');
+      setTourActive(false);
+      atelierAudio.playShutter();
+    } else {
+      engine.startGuidedTour(0);
+      setTourActive(true);
+      setTourStopIndex(0);
+      setAutoCycle(false);
+    }
+  };
+
+  const handleJumpTourStop = (stopIndex: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.jumpGuidedTourStop(stopIndex);
+    setTourActive(true);
+    setTourStopIndex(stopIndex);
+    setAutoCycle(false);
+  };
+
+  const handleToggleSound = () => {
+    const next = atelierAudio.setEnabled(!soundEnabled);
+    setSoundEnabled(next);
   };
 
   return (
@@ -225,7 +298,7 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
             <div className="flex items-center gap-2 font-mono-tech text-[9px] uppercase tracking-[0.2em] text-[#E5C98E]">
               <span>VIA MONTENAPOLEONE · MILANO</span>
               <span className="opacity-40">|</span>
-              <span>{formatSerialCode(config.selectedSerialNumber)}</span>
+              <span>{formatSerialCode(deferredConfig.selectedSerialNumber)}</span>
               <span className="opacity-40">|</span>
               <span data-testid="hud-lighting-mood-label">
                 {lightingPreset === 'evening-spotlight'
@@ -296,10 +369,13 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
             type="button"
             data-testid="reset-3d-view-btn"
             onClick={() => {
+              engineRef.current?.stopGuidedTour('reset');
+              setTourActive(false);
               onCameraModeChange('hero');
               onLightingPresetChange('milan-daylight');
               onExplodedChange(0);
               engineRef.current?.resetView();
+              atelierAudio.playShutter();
             }}
             className="inline-flex items-center gap-1 border border-white/20 bg-[#12100E]/92 px-2.5 py-1.5 font-mono-tech text-[9.5px] uppercase tracking-[0.14em] text-[#F7F3EB] transition-colors hover:border-[#E5C98E] hover:text-[#E5C98E]"
             title={locale === 'en' ? 'Reset 3D Vitrine Camera' : 'Đặt lại góc máy 3D'}
@@ -309,26 +385,63 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
           </button>
         </div>
 
-        {/* Bottom-Left Subtle Maître Lunetier Active Session Caption Pill (Desktop / Tablet) */}
+        {/* Bottom-Left Subtle Maître Lunetier / Guided Cinematic Tour Caption Pill */}
         <div
           data-testid="optician-phase-caption"
-          className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[440px] border-l-2 border-[#E5C98E] bg-[#12100E]/90 px-3 py-1.5 text-[#F7F3EB] shadow-lg sm:block sm:left-4"
+          className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[490px] border-l-2 border-[#E5C98E] bg-[#12100E]/92 px-3 py-1.5 text-[#F7F3EB] shadow-lg sm:block sm:left-4"
         >
-          <div className="flex items-center gap-2 whitespace-nowrap font-mono-tech text-[8.5px] uppercase tracking-[0.16em] text-[#E5C98E]">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E5C98E]" />
-            <span>MAÎTRE LUNETIER</span>
-            <span className="opacity-35">·</span>
-            <span>{activePhaseSpec.badge}</span>
-            <span className="opacity-35">·</span>
-            <span className="text-[#FAF7F2]">{activePhaseSpec.opticalMetric[locale]}</span>
-          </div>
-          <div className="mt-0.5 truncate text-[11px] text-[#E8E2D7]">
-            {activePhaseSpec.subtitle[locale]}
-          </div>
+          {tourActive ? (
+            <>
+              <div className="flex items-center justify-between gap-2 font-mono-tech text-[8.5px] uppercase tracking-[0.16em] text-[#E5C98E]">
+                <div className="flex items-center gap-2 whitespace-nowrap">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#6EDBB5]" />
+                  <span data-testid="guided-tour-badge">{activeTourStop.badge}</span>
+                </div>
+                <div className="pointer-events-auto flex items-center gap-1">
+                  {ATELIER_TOUR_STOPS.map((st, idx) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      data-testid={`tour-stop-${idx + 1}`}
+                      onClick={() => handleJumpTourStop(idx)}
+                      className={`border px-1.5 py-0.5 font-mono-tech text-[8px] transition-colors ${
+                        idx === tourStopIndex
+                          ? 'border-[#E5C98E] bg-[#E5C98E] font-semibold text-[#12100E]'
+                          : 'border-white/20 bg-[#1E1A16] text-[#DDD5C7] hover:border-[#E5C98E]'
+                      }`}
+                      title={st.title[locale]}
+                    >
+                      0{idx + 1}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-0.5 truncate text-[11px] font-medium text-[#FAF7F2]">
+                {activeTourStop.title[locale]}
+              </div>
+              <div className="truncate text-[10px] text-[#CFC7BA]">
+                {activeTourStop.subtitle[locale]}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 whitespace-nowrap font-mono-tech text-[8.5px] uppercase tracking-[0.16em] text-[#E5C98E]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E5C98E]" />
+                <span>MAÎTRE LUNETIER</span>
+                <span className="opacity-35">·</span>
+                <span>{activePhaseSpec.badge}</span>
+                <span className="opacity-35">·</span>
+                <span className="text-[#FAF7F2]">{activePhaseSpec.opticalMetric[locale]}</span>
+              </div>
+              <div className="mt-0.5 truncate text-[11px] text-[#E8E2D7]">
+                {activePhaseSpec.subtitle[locale]}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Parisian Salon Fitting Bar: 4 Interactive Optician Choreography Phases + Auto-Cycle */}
+      {/* Parisian Salon Fitting Bar: 4 Optician Choreography Phases + Tour + Procedural Foley Sound */}
       <div
         data-testid="parisian-salon-fitting-bar"
         className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-t border-[#DFC082]/28 bg-[#171411]/98 px-3 py-1.5 text-[#F7F3EB] sm:px-4"
@@ -337,7 +450,7 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
           <span className="mr-1 inline-flex items-center gap-1.5 font-mono-tech text-[9px] uppercase tracking-[0.18em] text-[#E5C98E]">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                autoCycle ? 'bg-[#6EDBB5]' : 'bg-[#E5C98E]'
+                tourActive || autoCycle ? 'bg-[#6EDBB5]' : 'bg-[#E5C98E]'
               }`}
             />
             <span>{locale === 'en' ? 'SALON FITTING' : 'PHIÊN ĐO KÍNH'}</span>
@@ -385,10 +498,69 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden font-mono-tech text-[9px] uppercase tracking-[0.12em] text-[#C9C0B2] xl:inline">
-            PD {config.pdMm} mm
-          </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* 4-Stop Guided Cinematic Camera Tour Pill */}
+          <button
+            type="button"
+            data-testid="guided-tour-toggle"
+            aria-pressed={tourActive}
+            onClick={handleToggleGuidedTour}
+            className={`inline-flex items-center gap-1 border px-2.5 py-1 font-mono-tech text-[9.5px] uppercase tracking-[0.1em] transition-colors ${
+              tourActive
+                ? 'border-[#E5C98E] bg-[#E5C98E] font-semibold text-[#12100E]'
+                : 'border-[#E5C98E]/55 bg-[#251E15] text-[#F5DCAA] hover:border-[#E5C98E] hover:bg-[#31271A]'
+            }`}
+            title={
+              locale === 'en'
+                ? 'Start or stop 4-stop guided cinematic camera tour'
+                : 'Bật hoặc tắt hành trình camera 4 điểm tham quan'
+            }
+          >
+            <Compass size={10} aria-hidden="true" />
+            <span>
+              {tourActive
+                ? locale === 'en'
+                  ? `Tour 0${tourStopIndex + 1}/04`
+                  : `Tham Quan 0${tourStopIndex + 1}/04`
+                : locale === 'en'
+                ? 'Tour'
+                : 'Tham Quan'}
+            </span>
+          </button>
+
+          {/* Opt-In Procedural Web Audio Parisian Salon Foley Pill (Muted by Default) */}
+          <button
+            type="button"
+            data-testid="salon-sound-toggle"
+            aria-pressed={soundEnabled}
+            onClick={handleToggleSound}
+            className={`inline-flex items-center gap-1 border px-2.5 py-1 font-mono-tech text-[9.5px] uppercase tracking-[0.1em] transition-colors ${
+              soundEnabled
+                ? 'border-[#6EDBB5]/70 bg-[#152821] text-[#8AEBC8]'
+                : 'border-white/18 bg-[#1E1A16] text-[#DDD5C7] hover:border-[#E5C98E] hover:text-[#E5C98E]'
+            }`}
+            title={
+              locale === 'en'
+                ? 'Toggle procedural Parisian atelier foley audio (muted by default)'
+                : 'Bật hoặc tắt âm thanh mô phỏng salon Paris (mặc định tắt)'
+            }
+          >
+            {soundEnabled ? (
+              <Volume2 size={10} aria-hidden="true" />
+            ) : (
+              <VolumeX size={10} aria-hidden="true" />
+            )}
+            <span>
+              {soundEnabled
+                ? locale === 'en'
+                  ? 'Sound: ON'
+                  : 'Âm Thanh: BẬT'
+                : locale === 'en'
+                ? 'Sound: OFF'
+                : 'Âm Thanh: TẮT'}
+            </span>
+          </button>
+
           <button
             type="button"
             data-testid="optician-autocycle-toggle"
@@ -427,13 +599,16 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
             {locale === 'en' ? 'CAM' : 'GÓC'}
           </span>
           {CAMERA_MODES.map((m) => {
-            const active = cameraMode === m.id;
+            const active = !tourActive && cameraMode === m.id;
             return (
               <button
                 key={m.id}
                 type="button"
                 data-testid={`cam-mode-${m.id}`}
-                onClick={() => onCameraModeChange(m.id)}
+                onClick={() => {
+                  onCameraModeChange(m.id);
+                  atelierAudio.playShutter();
+                }}
                 className={`border px-2 py-1 font-mono-tech text-[9.5px] uppercase tracking-[0.1em] transition-colors ${
                   active
                     ? 'border-[#E5C98E] bg-[#E5C98E] font-semibold text-[#12100E]'
@@ -463,7 +638,10 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
                   key={id}
                   type="button"
                   data-testid={`lighting-${id}`}
-                  onClick={() => onLightingPresetChange(id)}
+                  onClick={() => {
+                    onLightingPresetChange(id);
+                    atelierAudio.playTitaniumHingeClick();
+                  }}
                   className={`inline-flex items-center gap-1 border px-2 py-1 font-mono-tech text-[9.5px] uppercase tracking-[0.08em] transition-colors ${
                     active
                       ? 'border-[#E5C98E] bg-[#2D251C] text-[#F5DCAA]'
@@ -499,7 +677,7 @@ export const AtelierVitrine3DStage: React.FC<AtelierVitrine3DStageProps> = ({
           {cameraMode === 'polarization-rig' && (
             <span className="hidden items-center gap-1 border border-[#E5C98E]/50 bg-[#2A2218] px-2 py-0.5 font-mono-tech text-[9px] text-[#F5DCAA] xl:inline-flex">
               <Eye size={10} />
-              <span>MALUS {config.analyzerAngleDeg.toFixed(0)}°</span>
+              <span>MALUS {deferredConfig.analyzerAngleDeg.toFixed(0)}°</span>
             </span>
           )}
           <span className="hidden items-center gap-1 font-mono-tech text-[9px] text-[#B8AFA0] 2xl:inline-flex">
